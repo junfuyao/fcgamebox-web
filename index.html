@@ -95,7 +95,7 @@
 <div id="library">
   <div id="libHead">
     <div>
-      <h1>FC 游戏大全 <span style="font-size:12px;color:#7f8ea3;font-weight:normal">v22</span></h1>
+      <h1>FC 游戏大全 <span style="font-size:12px;color:#7f8ea3;font-weight:normal">v23</span></h1>
       <div class="libsub" id="libSub"></div>
     </div>
     <div class="hbtns">
@@ -344,6 +344,7 @@
   function builtinXhrImport(done) {
     var i = 0;
     window.biImporting = true;
+    scheduleLibRender();
     biDiagAdd('XHR兜底: 开始');
     (function next() {
       if (i >= BI_TOTAL) {
@@ -357,7 +358,7 @@
         var x = new XMLHttpRequest();
         x.open('GET', 'builtin_' + idx + '.nes', true);
         x.responseType = 'arraybuffer';
-        x.timeout = 10000;
+        x.timeout = 60000;
         x.onload = function () {
           var len = x.response ? x.response.byteLength : -1;
           biDiagAdd('XHR #' + idx + ' status=' + x.status + ' len=' + len);
@@ -534,7 +535,8 @@
       var eh = document.getElementById('emptyHint');
       eh.style.display = list.length ? 'none' : 'block';
       if (!list.length && window.biImporting) {
-        eh.innerHTML = '正在导入内置游戏…<br>首次安装需要几秒，之后秒开';
+        eh.innerHTML = '正在导入内置游戏… ' + (biOk || 0) + '/' + BI_TOTAL +
+          '<br>首次需要下载约 8.5MB，请稍候（之后秒开）';
       } else if (!list.length) {
         eh.innerHTML = '库里还没有游戏<br>点右上角「导入 ROM」选择 .nes 文件（可多选）';
       }
