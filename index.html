@@ -58,13 +58,16 @@
          font-family:system-ui,-apple-system,sans-serif; touch-action:none; }
   .btn.pressed { background:rgba(255,255,255,0.38); color:#fff; }
   .round { border-radius:50%; }
-  #b-up    { left:17vmin; bottom:32vmin; width:15vmin; height:15vmin; border-radius:3vmin 3vmin 0 0; }
-  #b-down  { left:17vmin; bottom:2vmin;  width:15vmin; height:15vmin; border-radius:0 0 3vmin 3vmin; }
-  #b-left  { left:2vmin;  bottom:17vmin; width:15vmin; height:15vmin; border-radius:3vmin 0 0 3vmin; }
-  #b-right { left:32vmin; bottom:17vmin; width:15vmin; height:15vmin; border-radius:0 3vmin 3vmin 0; }
-  #b-up, #b-down, #b-left, #b-right { font-size:6.5vmin; }
-  #b-center{ left:17vmin; bottom:17vmin; width:15vmin; height:15vmin;
-             background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); }
+  /* 圆形拖动方向键（摇杆） */
+  #stick { position:absolute; left:3vmin; bottom:3vmin; width:34vmin; height:34vmin; border-radius:50%;
+           background:rgba(255,255,255,0.10); border:1px solid rgba(255,255,255,0.25);
+           touch-action:none; box-shadow:inset 0 0 3vmin rgba(0,0,0,.35); }
+  #stick::before { content:''; position:absolute; left:18%; top:18%; width:64%; height:64%; border-radius:50%;
+                   border:1px dashed rgba(255,255,255,0.20); pointer-events:none; }
+  #stick-knob { position:absolute; left:50%; top:50%; width:14vmin; height:14vmin; margin:-7vmin 0 0 -7vmin;
+                border-radius:50%; background:rgba(255,255,255,0.30); border:1px solid rgba(255,255,255,0.50);
+                pointer-events:none; }
+  #stick.active #stick-knob { background:rgba(255,255,255,0.48); }
   #b-a { right:2vmin;  bottom:20vmin; width:20vmin; height:20vmin; font-size:8vmin; }
   #b-b { right:22vmin; bottom:2vmin;  width:20vmin; height:20vmin; font-size:8vmin; }
   .pill { width:14vmin; height:9vmin; font-size:4vmin; border-radius:4.5vmin; }
@@ -95,7 +98,7 @@
 <div id="library">
   <div id="libHead">
     <div>
-      <h1>FC 游戏大全 <span style="font-size:12px;color:#7f8ea3;font-weight:normal">v23</span></h1>
+      <h1>FC 游戏大全 <span style="font-size:12px;color:#7f8ea3;font-weight:normal">v24</span></h1>
       <div class="libsub" id="libSub"></div>
     </div>
     <div class="hbtns">
@@ -113,11 +116,7 @@
   <canvas id="screen" width="256" height="240"></canvas>
 
   <div id="pad">
-    <div class="btn" id="b-up"    data-btn="4">▲</div>
-    <div class="btn" id="b-down"  data-btn="5">▼</div>
-    <div class="btn" id="b-left"  data-btn="6">◀</div>
-    <div class="btn" id="b-right" data-btn="7">▶</div>
-    <div id="b-center"></div>
+    <div id="stick"><div id="stick-knob"></div></div>
     <div class="btn round" id="b-b" data-btn="1">B</div>
     <div class="btn round" id="b-a" data-btn="0">A</div>
     <div id="mid">
@@ -631,6 +630,7 @@
   }
   function showLibrary() {
     view = 'library';
+    if (window.stickRelease) window.stickRelease();
     document.getElementById('player').classList.add('hidden');
     document.getElementById('library').classList.remove('hidden');
     if (running) running = false;
@@ -863,6 +863,66 @@
   pad.addEventListener('pointercancel', release);
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
+  // ================= 圆形拖动方向键（摇杆）=================
+  var stickEl = document.getElementById('stick');
+  var knobEl = document.getElementById('stick-knob');
+  var stickPid = null;
+  var stickMask = 0;
+  var DIR_BITS = [[1, 4], [2, 5], [4, 6], [8, 7]]; // bit -> NES 按钮号(4上 5下 6左 7右)
+  function stickApply(mask) {
+    var changed = stickMask ^ mask;
+    if (!changed) return;
+    for (var i = 0; i < DIR_BITS.length; i++) {
+      var bit = DIR_BITS[i][0];
+      if (changed & bit) {
+        if (mask & bit) { if (nes) nes.buttonDown(1, DIR_BITS[i][1]); }
+        else { if (nes) nes.buttonUp(1, DIR_BITS[i][1]); }
+      }
+    }
+    stickMask = mask;
+  }
+  function stickMove(e) {
+    var r = stickEl.getBoundingClientRect();
+    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    var dx = e.clientX - cx, dy = e.clientY - cy;
+    var max = r.width * 0.30;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    if (len > max) { dx = dx / len * max; dy = dy / len * max; len = max; }
+    knobEl.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
+    var th = r.width * 0.12;
+    var mask = 0;
+    if (dy < -th) mask |= 1;
+    if (dy > th) mask |= 2;
+    if (dx < -th) mask |= 4;
+    if (dx > th) mask |= 8;
+    stickApply(mask);
+  }
+  function stickEnd(e) {
+    if (stickPid !== e.pointerId) return;
+    stickPid = null;
+    stickEl.classList.remove('active');
+    knobEl.style.transform = '';
+    stickApply(0);
+  }
+  stickEl.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    ensureAudio();
+    stickPid = e.pointerId;
+    stickEl.classList.add('active');
+    try { stickEl.setPointerCapture(e.pointerId); } catch (err) {}
+    stickMove(e);
+  });
+  stickEl.addEventListener('pointermove', function (e) {
+    if (stickPid !== e.pointerId) return;
+    e.preventDefault();
+    e.stopPropagation();
+    stickMove(e);
+  });
+  stickEl.addEventListener('pointerup', stickEnd);
+  stickEl.addEventListener('pointercancel', stickEnd);
+  window.stickRelease = function () { stickPid = null; stickEl.classList.remove('active'); knobEl.style.transform = ''; stickApply(0); };
+
   var KEYMAP = {
     ArrowUp: 4, ArrowDown: 5, ArrowLeft: 6, ArrowRight: 7,
     KeyW: 4, KeyS: 5, KeyA: 6, KeyD: 7,
@@ -943,6 +1003,7 @@
     else menuShow();
   }
   function menuShow() {
+    if (window.stickRelease) window.stickRelease();
     menu.classList.add('open');
     running = false;
   }
