@@ -59,12 +59,12 @@
   .btn.pressed { background:rgba(255,255,255,0.38); color:#fff; }
   .round { border-radius:50%; }
   /* 圆形拖动方向键（摇杆） */
-  #stick { position:absolute; left:3vmin; bottom:3vmin; width:34vmin; height:34vmin; border-radius:50%;
+  #stick { position:absolute; left:2vmin; bottom:2vmin; width:46vmin; height:46vmin; border-radius:50%;
            background:rgba(255,255,255,0.10); border:1px solid rgba(255,255,255,0.25);
            touch-action:none; box-shadow:inset 0 0 3vmin rgba(0,0,0,.35); }
   #stick::before { content:''; position:absolute; left:18%; top:18%; width:64%; height:64%; border-radius:50%;
                    border:1px dashed rgba(255,255,255,0.20); pointer-events:none; }
-  #stick-knob { position:absolute; left:50%; top:50%; width:14vmin; height:14vmin; margin:-7vmin 0 0 -7vmin;
+  #stick-knob { position:absolute; left:50%; top:50%; width:20vmin; height:20vmin; margin:-10vmin 0 0 -10vmin;
                 border-radius:50%; background:rgba(255,255,255,0.30); border:1px solid rgba(255,255,255,0.50);
                 pointer-events:none; }
   #stick.active #stick-knob { background:rgba(255,255,255,0.48); }
@@ -98,7 +98,7 @@
 <div id="library">
   <div id="libHead">
     <div>
-      <h1>FC 游戏大全 <span style="font-size:12px;color:#7f8ea3;font-weight:normal">v24</span></h1>
+      <h1>FC 游戏大全 <span style="font-size:12px;color:#7f8ea3;font-weight:normal">v25</span></h1>
       <div class="libsub" id="libSub"></div>
     </div>
     <div class="hbtns">
@@ -885,11 +885,13 @@
     var r = stickEl.getBoundingClientRect();
     var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     var dx = e.clientX - cx, dy = e.clientY - cy;
-    var max = r.width * 0.30;
     var len = Math.sqrt(dx * dx + dy * dy);
-    if (len > max) { dx = dx / len * max; dy = dy / len * max; len = max; }
-    knobEl.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
-    var th = r.width * 0.12;
+    // 摇杆头最多移到边缘多一点；手指拖出圆盘范围时，方向仍按真实偏移判定（不被截断）
+    var maxKnob = r.width * 0.42;
+    var kx = dx, ky = dy;
+    if (len > maxKnob) { kx = dx / len * maxKnob; ky = dy / len * maxKnob; }
+    knobEl.style.transform = 'translate(' + kx.toFixed(1) + 'px,' + ky.toFixed(1) + 'px)';
+    var th = r.width * 0.085;
     var mask = 0;
     if (dy < -th) mask |= 1;
     if (dy > th) mask |= 2;
@@ -913,14 +915,14 @@
     try { stickEl.setPointerCapture(e.pointerId); } catch (err) {}
     stickMove(e);
   });
-  stickEl.addEventListener('pointermove', function (e) {
-    if (stickPid !== e.pointerId) return;
+  // 监听挂在 window 上：即使手指/鼠标拖出圆盘甚至拖出元素范围，事件依然送达
+  window.addEventListener('pointermove', function (e) {
+    if (stickPid === null || stickPid !== e.pointerId) return;
     e.preventDefault();
-    e.stopPropagation();
     stickMove(e);
-  });
-  stickEl.addEventListener('pointerup', stickEnd);
-  stickEl.addEventListener('pointercancel', stickEnd);
+  }, { passive: false });
+  window.addEventListener('pointerup', stickEnd);
+  window.addEventListener('pointercancel', stickEnd);
   window.stickRelease = function () { stickPid = null; stickEl.classList.remove('active'); knobEl.style.transform = ''; stickApply(0); };
 
   var KEYMAP = {
