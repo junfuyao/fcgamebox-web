@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FC游戏大全">
+<meta name="theme-color" content="#0e1117">
+<title>FC游戏大全</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#000; touch-action:none; position:fixed; }
+  .hidden { display:none !important; }
+
+  /* ---------- library ---------- */
+  #library { position:absolute; inset:0; background:#0e1117; color:#dfe4ee;
+             font-family:system-ui,-apple-system,sans-serif; display:flex; flex-direction:column; }
+  #libHead { display:flex; align-items:center; justify-content:space-between;
+             padding:14px 16px 10px; background:#141922; border-bottom:1px solid #232b3a; }
+  #libHead h1 { font-size:20px; letter-spacing:1px; }
+  #libHead .libsub { font-size:11px; color:#6b7385; margin-top:3px; }
+  #libHead .hbtns button { background:#232936; color:#dfe4ee; border:1px solid #3a4150;
+             border-radius:10px; padding:9px 14px; font-size:14px; margin-left:8px; }
+  #libHead .hbtns button:active { background:#39435a; }
+  #gameList { flex:1; overflow-y:auto; padding:12px 12px 20px; width:100%; max-width:920px; margin:0 auto;
+              touch-action:pan-y; display:grid; grid-template-columns:repeat(auto-fill, minmax(130px, 1fr));
+              gap:12px; align-content:start; }
+  .gcard { position:relative; height:150px; border-radius:14px; overflow:hidden; cursor:pointer;
+           background:#1a1f29; border:1px solid #2a3040;
+           box-shadow:0 2px 8px rgba(0,0,0,.35); }
+  .gcard:active { transform:scale(.97); }
+  .gcard .gcover { display:block; width:100%; height:100%; object-fit:cover; object-position:top center;
+                   image-rendering:pixelated; }
+  .gcard .gname { position:absolute; left:0; right:0; bottom:0; padding:26px 9px 8px;
+                  background:linear-gradient(to top, rgba(0,0,0,.9) 0%, rgba(0,0,0,.5) 55%, rgba(0,0,0,0) 100%);
+                  font-size:14px; font-weight:700; color:#fff; text-shadow:0 1px 2px #000;
+                  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .gcard .gtag { position:absolute; top:7px; left:8px; font-size:10px; padding:2px 7px; border-radius:6px;
+                 background:rgba(0,0,0,.6); color:#cfd8ea; }
+  .gcard .c-del { position:absolute; top:6px; right:6px; width:30px; height:30px; border-radius:50%;
+                  background:rgba(58,32,39,.92); color:#ff7b6b; border:1px solid #6b2f36; font-size:14px;
+                  display:none; align-items:center; justify-content:center; }
+  body.managing .gcard .c-del { display:flex; }
+  #emptyHint { text-align:center; color:#6b7385; font-size:14px; padding:46px 20px; line-height:1.9; display:none; }
+  .libNote { color:#565d6e; font-size:11px; text-align:center; padding:8px 12px 12px; }
+
+  /* ---------- player ---------- */
+  #player { position:absolute; inset:0; background:#000; }
+  #screen { position:absolute; inset:0; width:100%; height:100%; object-fit:contain;
+            image-rendering:pixelated; background:#000; }
+  #pad { position:absolute; inset:0; z-index:5; touch-action:none; }
+  .btn { position:absolute; display:flex; align-items:center; justify-content:center;
+         background:rgba(255,255,255,0.10); border:1px solid rgba(255,255,255,0.25);
+         border-radius:2vmin; color:rgba(255,255,255,0.75); font-weight:700;
+         font-family:system-ui,-apple-system,sans-serif; touch-action:none; }
+  .btn.pressed { background:rgba(255,255,255,0.38); color:#fff; }
+  .round { border-radius:50%; }
+  #b-up    { left:17vmin; bottom:32vmin; width:15vmin; height:15vmin; border-radius:3vmin 3vmin 0 0; }
+  #b-down  { left:17vmin; bottom:2vmin;  width:15vmin; height:15vmin; border-radius:0 0 3vmin 3vmin; }
+  #b-left  { left:2vmin;  bottom:17vmin; width:15vmin; height:15vmin; border-radius:3vmin 0 0 3vmin; }
+  #b-right { left:32vmin; bottom:17vmin; width:15vmin; height:15vmin; border-radius:0 3vmin 3vmin 0; }
+  #b-up, #b-down, #b-left, #b-right { font-size:6.5vmin; }
+  #b-center{ left:17vmin; bottom:17vmin; width:15vmin; height:15vmin;
+             background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); }
+  #b-a { right:2vmin;  bottom:20vmin; width:20vmin; height:20vmin; font-size:8vmin; }
+  #b-b { right:22vmin; bottom:2vmin;  width:20vmin; height:20vmin; font-size:8vmin; }
+  .pill { width:14vmin; height:9vmin; font-size:4vmin; border-radius:4.5vmin; }
+  #mid { position:absolute; right:2vmin; bottom:44vmin; display:flex; gap:3vmin; }
+  #mid .btn { position:relative; }
+  #b-menu { right:2vmin; top:2vmin; width:11vmin; height:11vmin; font-size:5.5vmin; border-radius:50%; }
+  #menu { position:absolute; inset:0; z-index:50; display:none; align-items:center; justify-content:center;
+          background:rgba(0,0,0,0.72); }
+  #menu.open { display:flex; }
+  #panel { width:76vmin; max-width:94vw; max-height:92vh; overflow-y:auto; background:#15181e;
+           border:1px solid #3a4150; border-radius:3vmin; padding:4vmin; color:#dfe4ee;
+           font-family:system-ui,-apple-system,sans-serif; touch-action:pan-y; }
+  #panel h1 { font-size:4.2vmin; margin-bottom:1vmin; letter-spacing:0.5vmin; }
+  #panel .sub { font-size:2.6vmin; color:#8b93a5; margin-bottom:3.5vmin; }
+  #panel button.mbtn { display:block; width:100%; margin:1.8vmin 0; padding:2.6vmin 0; font-size:3.6vmin;
+          background:#232936; color:#dfe4ee; border:1px solid #3a4150; border-radius:1.6vmin; }
+  #panel button.mbtn:active { background:#39435a; }
+  #panel .note { font-size:2.2vmin; color:#6b7385; line-height:1.6; margin-top:3vmin; }
+  #toast { position:absolute; left:50%; top:8%; transform:translateX(-50%); z-index:99;
+           background:rgba(20,24,32,0.92); border:1px solid #3a4150; color:#dfe4ee;
+           padding:1.6vmin 3.4vmin; border-radius:1.6vmin; font-size:3vmin; display:none;
+           font-family:system-ui,-apple-system,sans-serif; }
+</style>
+</head>
+<body>
+
+<!-- ===================== 游戏库 ===================== -->
+<div id="library">
+  <div id="libHead">
+    <div>
+      <h1>FC 游戏大全 <span style="font-size:12px;color:#7f8ea3;font-weight:normal">v22</span></h1>
+      <div class="libsub" id="libSub"></div>
+    </div>
+    <div class="hbtns">
+      <button id="manageBtn">管理</button>
+      <button id="importBtn">导入 ROM</button>
+    </div>
+  </div>
+  <div id="gameList"></div>
+  <div id="emptyHint">库里还没有游戏<br>点右上角「导入 ROM」选择 .nes 文件（可多选）</div>
+  <div class="libNote">存档按游戏各自隔离 · 数据保存在本应用内 · 仅供个人学习备份，请勿传播 ROM</div>
+</div>
+
+<!-- ===================== 模拟器 ===================== -->
+<div id="player" class="hidden">
+  <canvas id="screen" width="256" height="240"></canvas>
+
+  <div id="pad">
+    <div class="btn" id="b-up"    data-btn="4">▲</div>
+    <div class="btn" id="b-down"  data-btn="5">▼</div>
+    <div class="btn" id="b-left"  data-btn="6">◀</div>
+    <div class="btn" id="b-right" data-btn="7">▶</div>
+    <div id="b-center"></div>
+    <div class="btn round" id="b-b" data-btn="1">B</div>
+    <div class="btn round" id="b-a" data-btn="0">A</div>
+    <div id="mid">
+      <div class="btn pill" id="b-select" data-btn="2">SELECT</div>
+      <div class="btn pill" id="b-start"  data-btn="3">START</div>
+    </div>
+    <div class="btn round" id="b-menu">≡</div>
+  </div>
+
+  <div id="menu">
+    <div id="panel">
+      <h1>FC 游戏大全</h1>
+      <div class="sub" id="romLabel">未加载游戏</div>
+      <button class="mbtn" id="m-continue">继续游戏</button>
+      <button class="mbtn" id="m-save">快速存档</button>
+      <button class="mbtn" id="m-load">快速读档</button>
+      <button class="mbtn" id="m-reset">重新开始（回到标题）</button>
+      <button class="mbtn" id="m-orient">切换横屏/竖屏</button>
+      <button class="mbtn" id="m-lib">返回游戏库</button>
+      <button class="mbtn" id="m-exit">退出应用</button>
+      <div class="note">
+        每个游戏的存档相互独立；返回游戏库后进度自动保存。
+        桌面调试键位：方向键 = 十字键，X = A，Z = B，Enter = START，Shift = SELECT，Esc = 菜单。
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<input type="file" id="fileInput" accept=".nes" multiple style="display:none">
+
+<script src="jsnes.bundle.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // ================= IndexedDB（roms 库 + kv 存档）=================
+  var dbPromise = null; // 单例连接：并发 open 在全新建库时会互相竞争
+  function idbOpen() {
+    if (!dbPromise) {
+      dbPromise = new Promise(function (res, rej) {
+        var rq = indexedDB.open('fcbox', 1);
+        rq.onupgradeneeded = function () {
+          var db = rq.result;
+          if (!db.objectStoreNames.contains('roms')) db.createObjectStore('roms', { keyPath: 'hash' });
+          if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+        };
+        rq.onsuccess = function () { res(rq.result); };
+        rq.onerror = function () { rej(rq.error); };
+      });
+    }
+    return dbPromise;
+  }
+  function reqVal(store, mode, fn) {
+    return idbOpen().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction(store, mode);
+        var rq = fn(tx.objectStore(store));
+        rq.onsuccess = function () { res(rq.result); };
+        rq.onerror = function () { rej(rq.error); };
+      });
+    });
+  }
+  function kvGet(k) { return reqVal('kv', 'readonly', function (s) { return s.get(k); }); }
+  function kvPut(k, v) { return reqVal('kv', 'readwrite', function (s) { return s.put(v, k); }); }
+  function kvDel(k) { return reqVal('kv', 'readwrite', function (s) { return s.delete(k); }); }
+  function romGet(h) { return reqVal('roms', 'readonly', function (s) { return s.get(h); }); }
+  function romAll() { return reqVal('roms', 'readonly', function (s) { return s.getAll(); }); }
+  function romPut(rec) { return reqVal('roms', 'readwrite', function (s) { return s.put(rec); }); }
+  function romDeleteWithSaves(h) {
+    return idbOpen().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction(['roms', 'kv'], 'readwrite');
+        tx.objectStore('roms').delete(h);
+        var rq = tx.objectStore('kv').openCursor();
+        var suffix = '_' + h;
+        rq.onsuccess = function () {
+          var cur = rq.result;
+          if (cur) {
+            var k = String(cur.key);
+            if (k.length > suffix.length && k.lastIndexOf(suffix) === k.length - suffix.length) {
+              cur.delete();
+            }
+            cur.continue();
+          }
+        };
+        tx.oncomplete = function () { res(); };
+        tx.onerror = function () { rej(tx.error); };
+      });
+    });
+  }
+
+  // ================= 通用工具 =================
+  function hashBytes(bytes) {
+    var h = 5381;
+    for (var i = 0; i < bytes.length; i++) h = ((h * 33) ^ bytes[i]) >>> 0;
+    return h.toString(36) + '_' + bytes.length;
+  }
+  function fmtSize(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB'; }
+  function fmtTime(ts) {
+    if (!ts) return '';
+    var d = new Date(ts), now = Date.now(), diff = (now - ts) / 1000;
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    if (diff < 60) return '刚刚';
+    if (diff < 3600) return Math.floor(diff / 60) + ' 分钟前';
+    if (diff < 86400) return Math.floor(diff / 3600) + ' 小时前';
+    if (diff < 172800) return '昨天 ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    return (d.getMonth() + 1) + '-' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  var toastEl = document.getElementById('toast'), toastTimer = null;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.style.display = 'none'; }, 2200);
+  }
+
+  // ================= 游戏库 =================
+  var manageBtn = document.getElementById('manageBtn');
+
+  function setManage(on) {
+    document.body.classList.toggle('managing', on);
+    manageBtn.textContent = on ? '完成' : '管理';
+  }
+  manageBtn.onclick = function () { setManage(!document.body.classList.contains('managing')); };
+
+  function isNes(bytes) {
+    return bytes && bytes.length > 16 &&
+      bytes[0] === 0x4E && bytes[1] === 0x45 && bytes[2] === 0x53 && bytes[3] === 0x1A;
+  }
+
+  function importBytes(bytes, name) {
+    if (!isNes(bytes)) { toast('跳过（不是 NES ROM）：' + name); return Promise.resolve(false); }
+    var h = hashBytes(bytes);
+    return romGet(h).then(function (exist) {
+      if (exist) { toast('已在库中：' + name); return false; }
+      return romPut({
+        hash: h, name: name, size: bytes.length, data: bytes, builtin: 0,
+        addedAt: Date.now(), lastPlayedAt: 0, quickAt: 0, autoAt: 0
+      }).then(function () { return true; });
+    });
+  }
+
+  window.importRomFromApp = function (json) {
+    try {
+      var o = typeof json === 'string' ? JSON.parse(json) : json;
+      var bin = atob(o.b64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      importBytes(bytes, String(o.name).replace(/\.nes$/i, '')).then(function (added) {
+        renderLibrary();
+      });
+    } catch (e) { toast('导入失败：' + e); }
+  };
+
+  // ============ 内置游戏导入：Java 逐条握手推送 base64 + 页面聚合入库 ============
+  // 带完整屏幕诊断：所有事件记录进 biDiag，状态栏点开可看，方便远程排查。
+  var biBuf = {}, biOk = 0, BI_TOTAL = 32;
+  var biPending = 0, biDoneCalled = false, biFailures = [], biBegins = 0;
+  var BI_NAMES = ['重装机兵', '加纳战机',
+    '超级马里奥3', '超级马里奥3超级版', '超级马里奥兄弟3', '超级玛丽3', '超级玛丽3无敌狐狸尾巴',
+    '魂斗罗1代无限人散弹枪', '魂斗罗1中文无限命', '魂斗罗2（怪鸭历险记改版）', '魂斗罗2代3合1（命不减）',
+    '魂斗罗2机器人版', '魂斗罗2永远隐身版', '魂斗罗3', '魂斗罗7', '魂斗罗枪林弹雨版', '魂斗罗隐身散弹',
+    '冒险岛2', '冒险岛2（另版）', '冒险岛2全部无限', '冒险岛2无限人', '冒险岛2中文版', '冒险岛3', '冒险岛3中文版',
+    '合金装备2',
+    '超级玛丽', '超级玛丽1', '超级玛丽2', '超级玛丽2升级', '超级玛丽2无敌版', '超级玛丽2无限血版', '超级玛丽2隐身版'];
+  // v14 起不再内置：启动时把旧版本导入过的这几条内置记录（含存档）从库里删掉
+  var BI_REMOVED = ['最终幻想7', '格兰蒂亚（反恐精英）', '宠物进化史'];
+
+  // ---- 屏幕诊断日志 ----
+  var biDiag = [];
+  var biT0 = Date.now();
+  function biDiagAdd(s) {
+    biDiag.push('[' + ((Date.now() - biT0) / 1000).toFixed(2) + '] ' + s);
+    if (biDiag.length > 200) biDiag.splice(0, biDiag.length - 200);
+    try { console.log('[biDiag] ' + s); } catch (e) { /* ignore */ }
+  }
+  biDiagAdd('页面脚本启动 diag-v3');
+
+  function refreshBuiltinCount() {
+    return romAll().then(function (list) {
+      window.biBuiltinCount = list.filter(function (r) { return r.builtin; }).length;
+      return window.biBuiltinCount;
+    });
+  }
+
+  // XHR 直读 assets 兜底：file:// 访问权限已全开，可用则瞬间完成
+  function importBuiltinBytes(bytes, idx) {
+    var h = hashBytes(bytes);
+    return romGet(h).then(function (exist) {
+      var p;
+      if (exist) {
+        if (!exist.builtin || exist.name !== BI_NAMES[idx]) {
+          exist.builtin = 1; exist.name = BI_NAMES[idx];
+          exist.quickAt = 0; exist.autoAt = 0;
+          exist.data = null;
+          p = romPut(exist).then(function () {
+            return Promise.all([kvDel('quick_' + h), kvDel('auto_' + h)]);
+          });
+        } else if (exist.data) {
+          exist.data = null;
+          p = romPut(exist);
+        } else { p = Promise.resolve(); }
+      } else {
+        // v21: 内置记录不再存 ROM 数据（播放时从 assets 直读）→ 不占 IndexedDB 配额
+        p = romPut({
+          hash: h, name: BI_NAMES[idx], size: bytes.length, builtin: 1,
+          addedAt: Date.now(), lastPlayedAt: 0, quickAt: 0, autoAt: 0
+        });
+      }
+      return p.then(function () { return true; });
+    });
+  }
+
+  var _libRenderTimer = null;
+  function scheduleLibRender() {
+    if (_libRenderTimer) return;
+    _libRenderTimer = setTimeout(function () {
+      _libRenderTimer = null;
+      renderLibrary();
+    }, 300);
+  }
+
+  function builtinXhrImport(done) {
+    var i = 0;
+    window.biImporting = true;
+    biDiagAdd('XHR兜底: 开始');
+    (function next() {
+      if (i >= BI_TOTAL) {
+        window.biImporting = false;
+        biDiagAdd('XHR兜底: 结束 ok=' + biOk + '/' + BI_TOTAL);
+        if (done) done();
+        return;
+      }
+      var idx = i++;
+      try {
+        var x = new XMLHttpRequest();
+        x.open('GET', 'builtin_' + idx + '.nes', true);
+        x.responseType = 'arraybuffer';
+        x.timeout = 10000;
+        x.onload = function () {
+          var len = x.response ? x.response.byteLength : -1;
+          biDiagAdd('XHR #' + idx + ' status=' + x.status + ' len=' + len);
+          if (x.response && len > 16) {
+            importBuiltinBytes(new Uint8Array(x.response), idx).then(function (ok) {
+              if (ok) { biOk++; biFailures = biFailures.filter(function (f) { return f.indexOf('builtin_' + idx) !== 0; }); }
+              // 边导入边显示：列表增量刷新（首次安装不用干等）
+              scheduleLibRender();
+              next();
+            }).catch(function (e) { biDiagAdd('XHR #' + idx + ' 入库失败 ' + e); next(); });
+          } else next();
+        };
+        x.onerror = function () { biDiagAdd('XHR #' + idx + ' 失败(被拒绝?)'); next(); };
+        x.ontimeout = function () { biDiagAdd('XHR #' + idx + ' 超时'); next(); };
+        x.send();
+      } catch (e) { biDiagAdd('XHR #' + idx + ' 异常 ' + e); next(); }
+    })();
+  }
+
+  window.builtinRetryAll = function () {
+    biDiagAdd('=== 手动重试 ===');
+    window.importBuiltinRestart();
+    builtinXhrImport(function () {
+      refreshBuiltinCount().then(function (n) {
+        if (n >= BI_TOTAL) {
+          biDoneCalled = true;
+          maybeBuiltinFinish();
+        } else if (window.AndroidBridge && AndroidBridge.requestBuiltinImport) {
+          biDiagAdd('XHR不足, 走原生握手重推');
+          AndroidBridge.requestBuiltinImport();
+        } else {
+          biDiagAdd('XHR不足且无原生桥');
+        }
+      });
+    });
+  };
+
+  function maybeBuiltinFinish() {
+    if (!biDoneCalled || biPending > 0) return;
+    refreshBuiltinCount().then(function (n) {
+      renderLibrary();
+      biDiagAdd('finish: 库内内置=' + n + ' 个（应有 ' + BI_TOTAL + '）');
+      var msg = '内置游戏已就绪 ' + n + ' 个';
+      if (window.AndroidBridge && AndroidBridge.builtinReport) {
+        AndroidBridge.builtinReport(msg);
+      }
+      if (n < BI_TOTAL) {
+        toast(msg);
+        // 记住这次导入的结果：下次启动不再重复折腾（除非版本的内置数变了）
+        kvPut('biImportStuck', n + '|' + BI_TOTAL).catch(function () {});
+      }
+    });
+  }
+
+  function builtinFail(idx, name, e) {
+    biFailures.push(name + ':' + (e && e.message ? e.message : e));
+    biDiagAdd('FAIL #' + idx + ' ' + name + ' :: ' + (e && e.message ? e.message : e));
+    var msg = 'FAIL ' + name + ' :: ' + (e && e.message ? e.message : e);
+    if (window.AndroidBridge && AndroidBridge.builtinReport) {
+      AndroidBridge.builtinReport(msg);
+    }
+    toast('内置导入失败：' + name);
+    maybeBuiltinFinish();
+  }
+
+  window.importBuiltinBegin = function (idx, name, rawLen) {
+    biBuf[idx] = { name: String(name), rawLen: rawLen, b64: '' };
+    biPending++; biBegins++;
+    biDiagAdd('begin #' + idx + ' ' + name + ' raw=' + rawLen);
+  };
+
+  window.importBuiltinChunk = function (idx, part) {
+    if (biBuf[idx]) biBuf[idx].b64 += part;
+  };
+
+  window.importBuiltinEnd = function (idx, name, expectB64Len) {
+    var b = biBuf[idx];
+    biDiagAdd('end #' + idx + ' 收到 ' + (b ? b.b64.length : -1) + '/' + expectB64Len);
+    if (!b) return;
+    delete biBuf[idx];
+    try {
+      if (expectB64Len && b.b64.length !== expectB64Len) {
+        throw new Error('传输不完整 ' + b.b64.length + '/' + expectB64Len);
+      }
+      var bin = atob(b.b64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      if (!isNes(bytes)) throw new Error('不是有效的 NES 文件');
+      if (bytes.length !== b.rawLen) throw new Error('长度不符 ' + bytes.length + '/' + b.rawLen);
+      var h = hashBytes(bytes);
+      romGet(h).then(function (exist) {
+        var p;
+        if (exist) {
+          // 同哈希旧记录：升级为内置并清掉旧引擎存档
+          if (!exist.builtin || exist.name !== b.name) {
+            exist.builtin = 1;
+            exist.name = b.name;
+            exist.quickAt = 0;
+            exist.autoAt = 0;
+            exist.data = null;
+            p = romPut(exist).then(function () {
+              return Promise.all([kvDel('quick_' + h), kvDel('auto_' + h)]);
+            });
+          } else if (exist.data) {
+            exist.data = null;
+            p = romPut(exist);
+          } else {
+            p = Promise.resolve();
+          }
+        } else {
+          p = romPut({
+            hash: h, name: b.name, size: bytes.length, builtin: 1,
+            addedAt: Date.now(), lastPlayedAt: 0, quickAt: 0, autoAt: 0
+          });
+        }
+        return p.then(function () {
+          biOk++;
+          if (window.AndroidBridge && AndroidBridge.builtinReport) {
+            AndroidBridge.builtinReport('OK ' + b.name);
+          }
+        });
+      }).catch(function (e) { builtinFail(idx, b.name, e); })
+        .then(function () {
+          biPending--;
+          maybeBuiltinFinish();
+        });
+    } catch (e) {
+      biPending--;
+      builtinFail(idx, b.name, e);
+    }
+  };
+
+  window.importBuiltinMissing = function (idx) {
+    // Java 对缺失的 ROM 只发 Missing（不发 Begin），pending 不需要 ++
+    builtinFail(idx, 'builtin_' + idx + '.nes', new Error('Java 侧读取 assets 失败'));
+  };
+
+  window.importBuiltinAllDone = function () {
+    biDiagAdd('alldone: begins=' + biBegins + ' ok=' + biOk + ' pending=' + biPending);
+    biDoneCalled = true;
+    maybeBuiltinFinish();
+  };
+
+  window.importBuiltinRestart = function () {
+    biBuf = {};
+    biOk = 0;
+    biPending = 0;
+    biBegins = 0;
+    biDoneCalled = false;
+    biFailures = [];
+  };
+
+  // 健康跳过：DB 里 5 个内置都在时，Java 探测到 'skip' 就调这个，不再推 6MB
+  window.biSkipDone = function () {
+    biDoneCalled = true;
+    biDiagAdd('skip: DB 内置齐全, 跳过推送');
+    maybeBuiltinFinish();
+  };
+
+  // 看门狗：只记 console，不再上屏（诊断 UI 已去掉）
+  setTimeout(function () {
+    if (!biDoneCalled) {
+      biDiagAdd('看门狗10s: 未完成 begins=' + biBegins + ' ok=' + biOk + ' pending=' + biPending);
+    }
+  }, 10000);
+
+  function renderLibrary() {
+    return romAll().then(function (list) {
+      list.sort(function (a, b) {
+        return (b.lastPlayedAt || b.addedAt || 0) - (a.lastPlayedAt || a.addedAt || 0);
+      });
+      var wrap = document.getElementById('gameList');
+      wrap.innerHTML = '';
+      var eh = document.getElementById('emptyHint');
+      eh.style.display = list.length ? 'none' : 'block';
+      if (!list.length && window.biImporting) {
+        eh.innerHTML = '正在导入内置游戏…<br>首次安装需要几秒，之后秒开';
+      } else if (!list.length) {
+        eh.innerHTML = '库里还没有游戏<br>点右上角「导入 ROM」选择 .nes 文件（可多选）';
+      }
+      var sub = document.getElementById('libSub');
+      if (sub) sub.textContent = list.length ? (list.length + ' 个游戏') : '';
+      list.forEach(function (rec) { wrap.appendChild(makeCard(rec)); });
+    });
+  }
+
+  function makeCard(rec) {
+    var el = document.createElement('div');
+    el.className = 'gcard';
+    var idx = rec.builtin ? BI_NAMES.indexOf(rec.name) : -1;
+    var img = document.createElement('img');
+    img.className = 'gcover';
+    img.alt = '';
+    img.src = idx >= 0 ? ('cover_' + idx + '.png') : 'cover_none.png';
+    el.appendChild(img);
+
+    var tag = document.createElement('div');
+    tag.className = 'gtag';
+    tag.textContent = (rec.builtin ? '内置' : '导入') + ' · ' + fmtSize(rec.size);
+    el.appendChild(tag);
+
+    var name = document.createElement('div');
+    name.className = 'gname';
+    name.textContent = rec.name;
+    el.appendChild(name);
+
+    el.addEventListener('click', function () {
+      if (document.body.classList.contains('managing')) return;
+      openGame(rec.hash);
+    });
+
+    if (!rec.builtin) {
+      var del = document.createElement('button');
+      del.className = 'c-del';
+      del.textContent = '✕';
+      del.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (confirm('删除「' + rec.name + '」及其全部存档？')) {
+          romDeleteWithSaves(rec.hash).then(function () {
+            if (loadedHash === rec.hash) { nes = null; running = false; loadedHash = ''; romHash = ''; }
+            renderLibrary();
+            toast('已删除');
+          });
+        }
+      });
+      el.appendChild(del);
+    }
+    return el;
+  }
+
+  // 导入 ROM（WebView 文件选择，支持多选）
+  document.getElementById('importBtn').onclick = function () {
+    document.getElementById('fileInput').click();
+  };
+  document.getElementById('fileInput').addEventListener('change', function () {
+    var files = this.files;
+    if (!files || !files.length) return;
+    var chain = Promise.resolve(), n = 0;
+    Array.prototype.forEach.call(files, function (f) {
+      chain = chain.then(function () {
+        return new Promise(function (res) {
+          var r = new FileReader();
+          r.onload = function () { res(new Uint8Array(r.result)); };
+          r.onerror = function () { res(null); };
+          r.readAsArrayBuffer(f);
+        });
+      }).then(function (bytes) {
+        if (!bytes) return;
+        return importBytes(bytes, f.name.replace(/\.nes$/i, '')).then(function (ok) { if (ok) n++; });
+      });
+    });
+    chain.then(function () {
+      renderLibrary();
+      if (n) toast('已导入 ' + n + ' 个游戏');
+    });
+    this.value = '';
+  });
+
+  // ================= 视图切换 =================
+  var view = 'library';
+  var menu = document.getElementById('menu');
+
+  // 横屏：进入游戏自动横屏（可游戏内菜单手动切换），回游戏库恢复竖屏
+  var playerLandscape = true;
+  function applyPlayerOrientation() {
+    if (window.AndroidBridge && AndroidBridge.setOrientation) {
+      AndroidBridge.setOrientation(playerLandscape ? 'landscape' : 'portrait');
+    }
+  }
+  function showLibrary() {
+    view = 'library';
+    document.getElementById('player').classList.add('hidden');
+    document.getElementById('library').classList.remove('hidden');
+    if (running) running = false;
+    if (window.AndroidBridge && AndroidBridge.setOrientation) AndroidBridge.setOrientation('portrait');
+    autoSave();
+    renderLibrary();
+  }
+  function showPlayer() {
+    view = 'player';
+    document.getElementById('library').classList.add('hidden');
+    document.getElementById('player').classList.remove('hidden');
+    applyPlayerOrientation();
+    lastT = 0;
+    if (nes && !menu.classList.contains('open')) running = true;
+  }
+
+  // v21: 内置 ROM 的数据不存 IndexedDB（省配额），播放时从 assets 直读
+  function builtinBytesFromAsset(rec) {
+    return new Promise(function (res, rej) {
+      var idx = BI_NAMES.indexOf(rec.name);
+      if (idx < 0) { rej(new Error('内置索引未知')); return; }
+      var x = new XMLHttpRequest();
+      x.open('GET', 'builtin_' + idx + '.nes', true);
+      x.responseType = 'arraybuffer';
+      x.timeout = 15000;
+      x.onload = function () {
+        if (x.response && x.response.byteLength > 16) res(new Uint8Array(x.response));
+        else rej(new Error('读取内置 ROM 失败'));
+      };
+      x.onerror = function () { rej(new Error('读取内置 ROM 失败')); };
+      x.ontimeout = function () { rej(new Error('读取内置 ROM 超时')); };
+      x.send();
+    });
+  }
+  function getRomBytes(rec) {
+    if (rec.builtin) return builtinBytesFromAsset(rec);
+    return Promise.resolve(rec.data instanceof Uint8Array ? rec.data : new Uint8Array(rec.data));
+  }
+
+  function openGame(hash) {
+    romGet(hash).then(function (rec) {
+      if (!rec) return;
+      rec.lastPlayedAt = Date.now();
+      romPut(rec);
+      if (loadedHash === hash && nes) {
+        showPlayer();
+        return;
+      }
+      getRomBytes(rec).then(function (bytes) {
+        loadRom(bytes, rec.name, {});
+        showPlayer();
+      }).catch(function (e) { toast('加载失败：' + (e && e.message ? e.message : e)); });
+    });
+  }
+
+  // ================= 模拟器：视频 =================
+  var canvas = document.getElementById('screen');
+  var ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, 256, 240);
+  var imageData = ctx.createImageData(256, 240);
+  var buf32 = new Uint32Array(imageData.data.buffer);
+  var frameDirty = false;
+
+  function onFrame(buf) {
+    for (var i = 0; i < 256 * 240; i++) {
+      buf32[i] = 0xff000000 | buf[i];
+    }
+    frameDirty = true;
+  }
+
+  // ================= 模拟器：音频 =================
+  var actx = null, spNode = null;
+  var RING_SIZE = 16384;
+  var ring = new Float32Array(RING_SIZE);
+  var ringW = 0, ringR = 0, lastSample = 0;
+
+  function ensureAudio() {
+    if (!actx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      actx = new AC();
+      spNode = actx.createScriptProcessor(2048, 0, 1);
+      spNode.onaudioprocess = function (e) {
+        var out = e.outputBuffer.getChannelData(0);
+        for (var i = 0; i < out.length; i++) {
+          if (ringR !== ringW) {
+            lastSample = ring[ringR];
+            ringR = (ringR + 1) & (RING_SIZE - 1);
+            out[i] = lastSample;
+          } else {
+            out[i] = running ? lastSample : 0;
+          }
+        }
+      };
+      spNode.connect(actx.destination);
+    }
+    if (actx.state === 'suspended') {
+      actx.resume();
+    }
+  }
+
+  function pushSample(l, r) {
+    var v = (l + r) * 0.35;
+    if (v > 1) v = 1; else if (v < -1) v = -1;
+    var next = (ringW + 1) & (RING_SIZE - 1);
+    if (next !== ringR) {
+      ring[ringW] = v;
+      ringW = next;
+    }
+  }
+
+  document.addEventListener('pointerdown', ensureAudio, true);
+  document.addEventListener('keydown', ensureAudio, true);
+
+  // ================= 主循环（60.0988 fps）=================
+  var FRAME_MS = 1000 / 60.0988;
+  var lastT = 0, acc = 0, rafStarted = false;
+
+  function loop(t) {
+    requestAnimationFrame(loop);
+    pollGamepad();
+    if (!running) { lastT = t; return; }
+    var dt = t - lastT;
+    lastT = t;
+    if (dt > 100) dt = FRAME_MS;
+    acc += dt;
+    var steps = 0;
+    while (acc >= FRAME_MS && steps < 4) {
+      nes.frame();
+      acc -= FRAME_MS;
+      steps++;
+    }
+    if (frameDirty) {
+      ctx.putImageData(imageData, 0, 0);
+      frameDirty = false;
+    }
+  }
+
+  function startLoop() {
+    if (!rafStarted) {
+      rafStarted = true;
+      requestAnimationFrame(loop);
+    }
+  }
+
+  // ================= 模拟器：生命周期 =================
+  var nes = null, romHash = '';
+  var running = false, pausedByApp = false;
+  var loadedHash = '';
+
+  function makeNES() {
+    return new jsnes.NES({
+      onFrame: onFrame,
+      onAudioSample: pushSample,
+      onStatusUpdate: function () {},
+      sampleRate: actx ? actx.sampleRate : 48000,
+      emulateSound: true
+    });
+  }
+
+  function bytesToString(bytes) {
+    var s = '', CH = 8192;
+    for (var i = 0; i < bytes.length; i += CH) {
+      s += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(i + CH, bytes.length)));
+    }
+    return s;
+  }
+
+  function loadRom(bytes, name, opts) {
+    var h = hashBytes(bytes);
+    running = false;
+    nes = makeNES();
+    try {
+      nes.loadROM(bytesToString(bytes));
+    } catch (e) {
+      toast('ROM 加载失败：' + e.message);
+      nes = null;
+      return;
+    }
+    romHash = h;
+    loadedHash = h;
+    document.getElementById('romLabel').textContent = '当前游戏：' + name;
+    running = true;
+    menuClose();
+    startLoop();
+    ensureAudio();
+    if (!(opts && opts.noRestore)) tryAutoRestore();
+  }
+
+  // ================= 虚拟手柄 =================
+  var pad = document.getElementById('pad');
+  var active = new Map();
+
+  function btnAt(e) {
+    var el = document.elementFromPoint(e.clientX, e.clientY);
+    el = el && el.closest ? el.closest('[data-btn]') : null;
+    return el;
+  }
+
+  function pressTo(pid, el) {
+    var prev = active.get(pid);
+    if (prev === el) return;
+    if (prev) {
+      prev.classList.remove('pressed');
+      if (nes) nes.buttonUp(1, +prev.dataset.btn);
+    }
+    active.set(pid, el);
+    if (el) {
+      el.classList.add('pressed');
+      if (nes) nes.buttonDown(1, +el.dataset.btn);
+    }
+  }
+
+  pad.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    ensureAudio();
+    try { pad.setPointerCapture(e.pointerId); } catch (err) {}
+    pressTo(e.pointerId, btnAt(e));
+  });
+  pad.addEventListener('pointermove', function (e) {
+    if (!active.has(e.pointerId)) return;
+    e.preventDefault();
+    pressTo(e.pointerId, btnAt(e));
+  });
+  function release(e) {
+    if (active.has(e.pointerId)) pressTo(e.pointerId, null);
+  }
+  pad.addEventListener('pointerup', release);
+  pad.addEventListener('pointercancel', release);
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  var KEYMAP = {
+    ArrowUp: 4, ArrowDown: 5, ArrowLeft: 6, ArrowRight: 7,
+    KeyW: 4, KeyS: 5, KeyA: 6, KeyD: 7,
+    Numpad2: 0, Numpad0: 0, KeyK: 0,
+    Numpad1: 1, Numpad3: 1, KeyL: 1,
+    NumpadEnter: 3, Enter: 3,
+    ShiftLeft: 2, ShiftRight: 2, NumpadDecimal: 2
+  };
+
+  // 按键监视器：F2 开关，显示页面实际收到的每个键（e.code + e.key）
+  var keyMon = null, keyMonOn = false, keyLog = [];
+  function toggleKeyMon() {
+    keyMonOn = !keyMonOn;
+    if (keyMonOn) {
+      if (!keyMon) {
+        keyMon = document.createElement('div');
+        keyMon.style.cssText =
+          'position:fixed;left:8px;top:8px;z-index:9999;background:rgba(0,0,0,.88);' +
+          'color:#7CFC00;font:11px/1.5 monospace;padding:8px 10px;border-radius:8px;' +
+          'pointer-events:none;white-space:pre';
+        document.body.appendChild(keyMon);
+      }
+      keyMon.style.display = 'block';
+      keyMon.textContent = '键盘监视 F2关闭 · 按什么显示什么';
+    } else if (keyMon) {
+      keyMon.style.display = 'none';
+    }
+  }
+  window.addEventListener('keydown', function (e) {
+    if (e.code === 'F2') { e.preventDefault(); toggleKeyMon(); return; }
+    if (!keyMonOn) return;
+    keyLog.unshift(e.code + '  [' + e.key + ']' + (e.repeat ? ' ⏎' : ''));
+    if (keyLog.length > 12) keyLog.pop();
+    if (keyMon) keyMon.textContent = '键盘监视 F2关闭\n' + keyLog.join('\n');
+  }, true);
+  document.addEventListener('keydown', function (e) {
+    if (e.code === 'Escape') { if (view === 'player') toggleMenu(); return; }
+    var b = KEYMAP[e.code];
+    if (b !== undefined && view === 'player') {
+      e.preventDefault();
+      ensureAudio();
+      if (nes) nes.buttonDown(1, b);
+    }
+  });
+  document.addEventListener('keyup', function (e) {
+    var b = KEYMAP[e.code];
+    if (b !== undefined) { e.preventDefault(); if (nes) nes.buttonUp(1, b); }
+  });
+
+  // ================= 实体手柄（Gamepad API）=================
+  var gpState = {};
+  function pollGamepad() {
+    if (!navigator.getGamepads || !nes || view !== 'player') return;
+    var pads = navigator.getGamepads();
+    var gp = null;
+    for (var i = 0; i < pads.length; i++) { if (pads[i]) { gp = pads[i]; break; } }
+    if (!gp) return;
+    var btn = function (n) { return !!(gp.buttons[n] && gp.buttons[n].pressed); };
+    var ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+    var want = {
+      4: btn(12) || ay < -0.4, 5: btn(13) || ay > 0.4,
+      6: btn(14) || ax < -0.4, 7: btn(15) || ax > 0.4,
+      0: btn(0) || btn(3), 1: btn(1) || btn(2),
+      2: btn(8), 3: btn(9)
+    };
+    for (var k in want) {
+      var id = +k;
+      if (want[k] !== gpState[id]) {
+        gpState[id] = want[k];
+        if (want[k]) nes.buttonDown(1, id); else nes.buttonUp(1, id);
+      }
+    }
+  }
+
+  // ================= 菜单 =================
+  function toggleMenu() {
+    if (menu.classList.contains('open')) menuClose();
+    else menuShow();
+  }
+  function menuShow() {
+    menu.classList.add('open');
+    running = false;
+  }
+  function menuClose() {
+    menu.classList.remove('open');
+    if (nes && !running) running = true;
+    lastT = 0;
+  }
+  window.toggleMenu = toggleMenu;
+
+  document.getElementById('b-menu').addEventListener('click', function () { toggleMenu(); });
+  document.getElementById('m-continue').onclick = function () { menuClose(); };
+  document.getElementById('m-save').onclick = function () {
+    saveState('quick').then(
+      function () { toast('已快速存档'); },
+      function (e) { toast('存档失败：' + e); }
+    );
+  };
+  document.getElementById('m-load').onclick = function () {
+    loadState('quick').then(
+      function (ok) { toast(ok ? '已读档' : '该游戏还没有存档'); },
+      function (e) { toast('读档失败：' + e); }
+    );
+  };
+  document.getElementById('m-reset').onclick = function () {
+    if (!loadedHash) return;
+    romGet(loadedHash).then(function (rec) {
+      if (!rec) return;
+      // 重新开始 = 强制全新启动，不恢复自动存档（画面异常时的自救入口）
+      getRomBytes(rec).then(function (bytes) {
+        loadRom(bytes, rec.name, { noRestore: true });
+        toast('已重新开始');
+      }).catch(function (e) { toast('加载失败：' + e); });
+    });
+  };
+  document.getElementById('m-orient').onclick = function () {
+    playerLandscape = !playerLandscape;
+    applyPlayerOrientation();
+    toast(playerLandscape ? '已切换横屏' : '已切换竖屏');
+  };
+  document.getElementById('m-lib').onclick = function () {
+    autoSave();
+    menuClose();
+    showLibrary();
+  };
+  document.getElementById('m-exit').onclick = function () {
+    autoSave();
+    if (window.AndroidBridge && AndroidBridge.exitApp) AndroidBridge.exitApp();
+    else toast('浏览器环境无法退出');
+  };
+
+  // ================= 存档（按游戏哈希隔离）=================
+  var ENG_VERSION = 2; // 引擎版本：随模拟器内核（mapper/NMI 修复）递增，旧版存档自动失效
+  function saveState(key) {
+    if (!nes || !romHash) return Promise.reject('未加载游戏');
+    var snap;
+    try { snap = JSON.stringify({ engv: ENG_VERSION, state: nes.toJSON() }); } catch (e) { return Promise.reject(e); }
+    return kvPut(key + '_' + romHash, snap).then(function () {
+      return romGet(romHash).then(function (rec) {
+        if (rec) {
+          if (key === 'quick') rec.quickAt = Date.now();
+          else rec.autoAt = Date.now();
+          return romPut(rec);
+        }
+      });
+    });
+  }
+  function parseSave(snap) {
+    try {
+      var o = JSON.parse(snap);
+      if (o && o.engv === ENG_VERSION && o.state) return o.state;
+      return null; // 旧版引擎存档：不可信，视为不存在
+    } catch (e) { return null; }
+  }
+  function loadState(key) {
+    if (!nes || !romHash) return Promise.reject('未加载游戏');
+    return kvGet(key + '_' + romHash).then(function (snap) {
+      if (!snap) return false;
+      var st = parseSave(snap);
+      if (!st) { kvDel(key + '_' + romHash).catch(function () {}); return false; }
+      nes.fromJSON(st);
+      lastT = 0;
+      return true;
+    });
+  }
+  function autoSave() {
+    if (nes && romHash) {
+      saveState('auto').catch(function () {});
+    }
+  }
+  function tryAutoRestore() {
+    kvGet('auto_' + romHash).then(function (snap) {
+      if (!snap) return;
+      var st = parseSave(snap);
+      if (!st) { kvDel('auto_' + romHash).catch(function () {}); return; }
+      try {
+        nes.fromJSON(st);
+        toast('已恢复上次进度');
+      } catch (e) {}
+    }).catch(function () {});
+  }
+
+  // ================= 返回键 / 生命周期 =================
+  window.onBackPressed = function () {
+    if (view === 'player') { toggleMenu(); return; }
+    if (document.body.classList.contains('managing')) { setManage(false); return; }
+    if (window.AndroidBridge && AndroidBridge.exitApp) AndroidBridge.exitApp();
+    else toast('浏览器环境无法退出');
+  };
+
+  window.onAppPause = function () {
+    if (running) {
+      pausedByApp = true;
+      running = false;
+    }
+    autoSave();
+  };
+  window.onAppResume = function () {
+    if (pausedByApp) {
+      pausedByApp = false;
+      if (nes && view === 'player' && !menu.classList.contains('open')) { running = true; lastT = 0; }
+    }
+  };
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      if (running) { pausedByApp = true; running = false; }
+      autoSave();
+    } else if (pausedByApp && nes && view === 'player') {
+      pausedByApp = false;
+      running = true;
+      lastT = 0;
+    }
+  });
+
+  // ================= 启动 =================
+  renderLibrary();
+  // 上次会话的导入日志：页面若被重载/进程被杀，死前日志在这里可见
+  kvGet('biDiagLast').then(function (last) {
+    if (last) biDiagAdd('──上次会话日志──\n' + String(last).split('\n').slice(-8).join('\n'));
+  }).catch(function () { });
+  window.addEventListener('pagehide', function () {
+    try { kvPut('biDiagLast', biDiag.slice(-40).join('\n')); } catch (e) { }
+  });
+  // 统计库内内置游戏数量：<BI_TOTAL 时自动走 XHR 直读导入（不经过 Java 推送），
+  // XHR 失败才自动转原生握手推送
+  // v14: 先清掉不再内置的三款（旧版内置记录，含存档），再统计/补导
+  romAll().then(function (list) {
+    // v21: 清掉内置记录里的 ROM 数据（改从 assets 直读）→ 释放 IndexedDB 配额
+    var stripped = list.filter(function (r) { return r.builtin && r.data; });
+    if (!stripped.length) return list;
+    return stripped.reduce(function (p, r) {
+      return p.then(function () { r.data = null; return romPut(r); });
+    }, Promise.resolve()).then(function () {
+      biDiagAdd('v21 释放内置数据 ' + stripped.length + ' 条');
+      return romAll();
+    }).then(function (l2) { renderLibrary(); return l2; });
+  }).then(function (list) {
+    var gone = list.filter(function (r) {
+      return r.builtin && BI_REMOVED.indexOf(r.name) >= 0;
+    });
+    if (!gone.length) return list;
+    return Promise.all(gone.map(function (r) { return romDeleteWithSaves(r.hash); }))
+      .then(function () {
+        biDiagAdd('v14 移除旧内置: ' + gone.map(function (r) { return r.name; }).join('、'));
+        return romAll();
+      })
+      .then(function (l2) { renderLibrary(); return l2; });
+  }).then(function (list) {
+    window.biBuiltinCount = list.filter(function (r) { return r.builtin; }).length;
+    biDiagAdd('db: 内置=' + window.biBuiltinCount + ' 总数=' + list.length);
+    if (navigator.storage && navigator.storage.estimate) {
+      navigator.storage.estimate().then(function (e) { biDiagAdd('quota ' + e.usage + '/' + e.quota); }).catch(function () {});
+    }
+    if (window.biBuiltinCount < BI_TOTAL) {
+      kvGet('biImportStuck').then(function (stuck) {
+        if (stuck === window.biBuiltinCount + '|' + BI_TOTAL) {
+          biDiagAdd('启动: 上次导入结果 ' + stuck + ', 跳过重复导入');
+          return;
+        }
+        biDiagAdd('启动: 库不齐, XHR 自动导入');
+        builtinXhrImport(function () {
+          refreshBuiltinCount().then(function (n) {
+            if (n >= BI_TOTAL) {
+              biDoneCalled = true;
+              maybeBuiltinFinish();
+            } else if (window.AndroidBridge && AndroidBridge.requestBuiltinImport) {
+              biDiagAdd('XHR不足, 自动转原生握手推送');
+              biDoneCalled = true;
+              biPending = 0;
+              AndroidBridge.requestBuiltinImport();
+            } else {
+              biDoneCalled = true;
+            }
+          });
+        });
+      }).catch(function (e) { biDiagAdd('stuck 检查失败 ' + e); });
+    }
+  }).catch(function (e) { biDiagAdd('db: 读取失败 ' + e); });
+  startLoop();
+})();
+</script>
+<script>
+  if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
+</script>
+</body>
+</html>
