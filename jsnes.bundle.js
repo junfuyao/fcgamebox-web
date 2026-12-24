@@ -4151,6 +4151,97 @@ Mappers[19].prototype.fromJSON = function (s) {
 };
 
 /*
+ * Mapper 91 (Mortal Kombat II pirate board) — 街头霸王III (256 KiB PRG / 512 KiB CHR).
+ * Reference: FCEUX src/boards/91.cpp.
+ *
+ *   $6000-$6FFF  CHR regs: cregs[A & 3] → four 2 KiB CHR windows ($0000/$0800/$1000/$1800)
+ *   $7000-$7FFF  switch (A & 3):
+ *                  0/1 → PRG 8 KiB banks at $8000 / $A000
+ *                  2   → IRQ ack (count = 0, disable)
+ *                  3   → IRQ enable
+ *   $C000 = ~1, $E000 = ~0 fixed (last two 8 KiB banks)
+ * IRQ: fires 8 scanlines after enable (level stays until acked).
+ */
+Mappers[91] = function (nes) {
+  this.nes = nes;
+  this.cregs = [0, 0, 0, 0];
+  this.pregs = [0, 0];
+  this.irqCount = 0;
+  this.irqEnable = false;
+};
+
+Mappers[91].prototype = new Mappers[0]();
+
+Mappers[91].prototype.loadROM = function () {
+  Mappers[0].prototype.loadROM.apply(this, arguments);
+  this.sync91();
+};
+
+Mappers[91].prototype.sync91 = function () {
+  this.load8kRomBank(this.pregs[0], 0x8000);
+  this.load8kRomBank(this.pregs[1], 0xa000);
+  this.load8kRomBank(0xfe, 0xc000);
+  this.load8kRomBank(0xff, 0xe000);
+  this.load2kVromBank(this.cregs[0], 0x0000);
+  this.load2kVromBank(this.cregs[1], 0x0800);
+  this.load2kVromBank(this.cregs[2], 0x1000);
+  this.load2kVromBank(this.cregs[3], 0x1800);
+};
+
+Mappers[91].prototype.write = function (address, value) {
+  if (address >= 0x6000 && address < 0x7000) {
+    this.cregs[address & 3] = value;
+    this.load2kVromBank(this.cregs[address & 3], (address & 3) << 11);
+    return;
+  }
+  if (address >= 0x7000 && address < 0x8000) {
+    switch (address & 3) {
+      case 0:
+      case 1:
+        this.pregs[address & 1] = value;
+        this.sync91();
+        break;
+      case 2:
+        this.irqEnable = false;
+        this.irqCount = 0;
+        break;
+      case 3:
+        this.irqEnable = true;
+        break;
+    }
+    return;
+  }
+  Mappers[0].prototype.write.apply(this, arguments);
+};
+
+// GameHBIRQHook in FCEUX: called once per scanline
+Mappers[91].prototype.clockIrqCounter = function () {
+  if (this.irqCount < 8 && this.irqEnable) {
+    this.irqCount++;
+    if (this.irqCount >= 8) {
+      this.nes.cpu.requestIrq(this.nes.cpu.IRQ_NORMAL);
+    }
+  }
+};
+
+Mappers[91].prototype.toJSON = function () {
+  var s = Mappers[0].prototype.toJSON.apply(this, arguments);
+  s.cregs = this.cregs;
+  s.pregs = this.pregs;
+  s.irqCount91 = this.irqCount;
+  s.irqEnable91 = this.irqEnable;
+  return s;
+};
+
+Mappers[91].prototype.fromJSON = function (s) {
+  Mappers[0].prototype.fromJSON.apply(this, arguments);
+  if (s.cregs) this.cregs = s.cregs;
+  if (s.pregs) this.pregs = s.pregs;
+  if (typeof s.irqCount91 === "number") this.irqCount = s.irqCount91;
+  if (typeof s.irqEnable91 === "boolean") this.irqEnable = s.irqEnable91;
+};
+
+/*
  * Mapper 25 (Konami VRC4e/f) — 激龟忍者传2 (256 KiB PRG / 256 KiB CHR).
  *
  * Same VRC24 register set as mapper 23, different address-line masks:
