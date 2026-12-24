@@ -4242,6 +4242,68 @@ Mappers[91].prototype.fromJSON = function (s) {
 };
 
 /*
+ * Mapper 227 (UNL-227, 1200-in-1 教育卡) — 超级大富翁(百万富翁) (1 MiB PRG + CHR RAM).
+ * Reference: VirtuaNES Mapper227.cpp.
+ *
+ * Every write in $8000-$FFFF selects PRG banks:
+ *   bank = (addr bit8 ? 16 : 0) + ((addr & 0x78) >> 3)   (0..31, 32 KiB units)
+ *   addr bit0 = 1 → 32 KiB bank `bank` at $8000-$FFFF
+ *   addr bit0 = 0 → 8 KiB banks 4-7 = bank*4+0/1 (+2/+3 if addr bit2)
+ *   addr bit7 = 0 → $C000/$E000 overridden with (bank & 0x1C)*4+0/1 (+14/15 if addr bit9)
+ *   addr bit1 = mirroring (1=horizontal, 0=vertical)
+ * CHR is RAM (tiles written via $2007).
+ */
+Mappers[227] = function (nes) {
+  this.nes = nes;
+};
+
+Mappers[227].prototype = new Mappers[0]();
+
+Mappers[227].prototype.loadROM = function () {
+  Mappers[0].prototype.loadROM.apply(this, arguments);
+  this.load8kRomBank(0, 0x8000);
+  this.load8kRomBank(1, 0xa000);
+  this.load8kRomBank(0, 0xc000);
+  this.load8kRomBank(1, 0xe000);
+};
+
+Mappers[227].prototype.write = function (address, value) {
+  if (address < 0x8000) {
+    Mappers[0].prototype.write.apply(this, arguments);
+    return;
+  }
+  var bank = ((address & 0x0100) >> 4) | ((address & 0x0078) >> 3);
+  if (address & 0x0001) {
+    this.load32kRomBank(bank, 0x8000);
+  } else {
+    var b0, b1, b2, b3;
+    if (address & 0x0004) {
+      b0 = bank * 4 + 2; b1 = bank * 4 + 3; b2 = bank * 4 + 2; b3 = bank * 4 + 3;
+    } else {
+      b0 = bank * 4; b1 = bank * 4 + 1; b2 = bank * 4; b3 = bank * 4 + 1;
+    }
+    this.load8kRomBank(b0, 0x8000);
+    this.load8kRomBank(b1, 0xa000);
+    this.load8kRomBank(b2, 0xc000);
+    this.load8kRomBank(b3, 0xe000);
+  }
+  if (!(address & 0x0080)) {
+    if (address & 0x0200) {
+      this.load8kRomBank((bank & 0x1c) * 4 + 14, 0xc000);
+      this.load8kRomBank((bank & 0x1c) * 4 + 15, 0xe000);
+    } else {
+      this.load8kRomBank((bank & 0x1c) * 4 + 0, 0xc000);
+      this.load8kRomBank((bank & 0x1c) * 4 + 1, 0xe000);
+    }
+  }
+  this.nes.ppu.setMirroring(
+    address & 0x0002
+      ? this.nes.rom.HORIZONTAL_MIRRORING
+      : this.nes.rom.VERTICAL_MIRRORING
+  );
+};
+
+/*
  * Mapper 245 (Waixing FC塞尔达传说汉化版) — 128 KiB PRG + 8 KiB CHR RAM。
  * FCEUX: GenMMC3_Init(info, 512, 256, 8, battery) + M245CW/M245PW。
  * M245CW 对 CHR RAM 不做 bank 切换（游戏自己通过 $2007 把图块写进平面
