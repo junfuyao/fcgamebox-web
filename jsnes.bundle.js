@@ -4242,6 +4242,24 @@ Mappers[91].prototype.fromJSON = function (s) {
 };
 
 /*
+ * Mapper 245 (Waixing FC塞尔达传说汉化版) — 128 KiB PRG + 8 KiB CHR RAM。
+ * FCEUX: GenMMC3_Init(info, 512, 256, 8, battery) + M245CW/M245PW。
+ * M245CW 对 CHR RAM 不做 bank 切换（游戏自己通过 $2007 把图块写进平面
+ * 8KB 图案内存），只记录写入值用于 PRG bit5 —— 本 ROM PRG 仅 128 KiB
+ * （16 个 8KB bank），bit5 经取模后无效果。因此 = 标准 MMC3 + CHR 切换无效。
+ */
+Mappers[245] = function (nes) {
+  Mappers[4].apply(this, arguments);
+};
+
+Mappers[245].prototype = new Mappers[4]();
+Mappers[245].prototype.load1kVromBank = function () {};
+Mappers[245].prototype.load2kVromBank = function () {};
+Mappers[245].prototype.load8kVromBank = function () {};
+Mappers[245].prototype.loadVromBank = function () {};
+Mappers[245].prototype.loadCHRROM = function () {};
+
+/*
  * Mapper 25 (Konami VRC4e/f) — 激龟忍者传2 (256 KiB PRG / 256 KiB CHR).
  *
  * Same VRC24 register set as mapper 23, different address-line masks:
