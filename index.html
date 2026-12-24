@@ -98,7 +98,7 @@
 <div id="library">
   <div id="libHead">
     <div>
-      <h1>FC 游戏大全 <span style="font-size:12px;color:#7f8ea3;font-weight:normal">v26</span></h1>
+      <h1>FC 游戏大全 <span style="font-size:12px;color:#7f8ea3;font-weight:normal">v27</span></h1>
       <div class="libsub" id="libSub"></div>
     </div>
     <div class="hbtns">
@@ -703,16 +703,30 @@
   }
 
   // ================= 模拟器：音频 =================
-  var actx = null, spNode = null;
+  var actx = null, spNode = null, workletNode = null, audioMode = '';
   var RING_SIZE = 16384;
   var ring = new Float32Array(RING_SIZE);
   var ringW = 0, ringR = 0, lastSample = 0;
 
-  function ensureAudio() {
-    if (!actx) {
-      var AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      actx = new AC();
+  // 音频输出：优先 AudioWorklet（iOS Safari 上更可靠），不支持时退回 ScriptProcessorNode。
+  var WORKLET_CODE = [
+    "class NESA extends AudioWorkletProcessor {",
+    "  constructor() { super(); this.q = []; this.off = 0; this.port.onmessage = (e) => { this.q.push(e.data); if (this.q.length > 30) this.q.shift(); }; }",
+    "  process(inputs, outputs) {",
+    "    const out = outputs[0][0];",
+    "    for (let k = 0; k < out.length; k++) {",
+    "      while (this.q.length && this.off >= this.q[0].length) { this.q.shift(); this.off = 0; }",
+    "      out[k] = this.q.length ? this.q[0][this.off++] : 0;",
+    "    }",
+    "    return true;",
+    "  }",
+    "}",
+    "registerProcessor('nes-audio', NESA);"
+  ].join('\n');
+
+  function useScriptProcessor() {
+    if (spNode || workletNode) return;
+    try {
       spNode = actx.createScriptProcessor(2048, 0, 1);
       spNode.onaudioprocess = function (e) {
         var out = e.outputBuffer.getChannelData(0);
@@ -727,9 +741,53 @@
         }
       };
       spNode.connect(actx.destination);
+      audioMode = 'script';
+    } catch (e) {}
+  }
+
+  function setupWorklet() {
+    try {
+      var url = URL.createObjectURL(new Blob([WORKLET_CODE], { type: 'application/javascript' }));
+      actx.audioWorklet.addModule(url).then(function () {
+        if (spNode || workletNode) return;
+        var node = new AudioWorkletNode(actx, 'nes-audio',
+          { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1] });
+        node.connect(actx.destination);
+        workletNode = node;
+        audioMode = 'worklet';
+      }).catch(function () { useScriptProcessor(); });
+      setTimeout(function () { if (!workletNode) useScriptProcessor(); }, 1500);
+    } catch (e) { useScriptProcessor(); }
+  }
+
+  function flushWorklet() {
+    if (!workletNode) return;
+    var n = (ringW - ringR + RING_SIZE) & (RING_SIZE - 1);
+    if (!n) return;
+    var chunk = new Float32Array(n);
+    for (var i = 0; i < n; i++) { chunk[i] = ring[ringR]; ringR = (ringR + 1) & (RING_SIZE - 1); }
+    workletNode.port.postMessage(chunk);
+  }
+
+  function ensureAudio() {
+    if (!actx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      try { actx = new AC(); } catch (e) { return; }
+      try { actx.resume(); } catch (e) {}
+      // iOS 解锁：在用户手势内播一个静音 buffer
+      try {
+        var sb = actx.createBuffer(1, 1, actx.sampleRate || 44100);
+        var ss = actx.createBufferSource();
+        ss.buffer = sb;
+        ss.connect(actx.destination);
+        ss.start(0);
+      } catch (e) {}
+      if (actx.audioWorklet && window.AudioWorkletNode) setupWorklet();
+      else useScriptProcessor();
     }
-    if (actx.state === 'suspended') {
-      actx.resume();
+    if (actx.state !== 'running' && actx.state !== 'closed') {
+      try { actx.resume(); } catch (e) {}
     }
   }
 
@@ -744,6 +802,8 @@
   }
 
   document.addEventListener('pointerdown', ensureAudio, true);
+  document.addEventListener('click', ensureAudio, true);
+  document.addEventListener('touchend', ensureAudio, true);
   document.addEventListener('keydown', ensureAudio, true);
 
   // ================= 主循环（60.0988 fps）=================
@@ -768,6 +828,7 @@
       ctx.putImageData(imageData, 0, 0);
       frameDirty = false;
     }
+    flushWorklet();
   }
 
   function startLoop() {
