@@ -68,6 +68,39 @@
                 border-radius:50%; background:rgba(255,255,255,0.30); border:1px solid rgba(255,255,255,0.50);
                 pointer-events:none; }
   #stick.active #stick-knob { background:rgba(255,255,255,0.48); }
+  /* 八向方向键（与摇杆二选一） */
+  #dpad { position:absolute; left:2vmin; bottom:2vmin; width:46vmin; height:46vmin; touch-action:none; }
+  .dbtn { position:absolute; width:12vmin; height:12vmin; display:flex; align-items:center; justify-content:center;
+          background:rgba(255,255,255,0.10); border:1px solid rgba(255,255,255,0.25); border-radius:2.5vmin;
+          color:rgba(255,255,255,0.75); font-weight:700; font-size:5vmin; touch-action:none;
+          font-family:system-ui,-apple-system,sans-serif; }
+  .dbtn.pressed { background:rgba(255,255,255,0.38); color:#fff; }
+  #d-up    { left:17vmin; top:2vmin; }
+  #d-upright  { left:27vmin; top:7vmin; }
+  #d-right   { left:32vmin; top:17vmin; }
+  #d-downright  { left:27vmin; top:27vmin; }
+  #d-down  { left:17vmin; top:32vmin; }
+  #d-downleft { left:7vmin; top:27vmin; }
+  #d-left  { left:2vmin; top:17vmin; }
+  #d-upleft  { left:7vmin; top:7vmin; }
+  /* 连招宏按钮 */
+  #macros { position:absolute; right:2vmin; bottom:44vmin; display:flex; gap:2vmin; }
+  #macros .mbtn2 { width:12vmin; height:8vmin; font-size:3vmin; display:flex; align-items:center; justify-content:center;
+                   background:rgba(255,255,255,0.10); border:1px solid rgba(255,255,255,0.25); border-radius:2vmin;
+                   color:rgba(255,255,255,0.75); font-family:system-ui,-apple-system,sans-serif; touch-action:none; }
+  #macros .mbtn2.empty { opacity:0.4; }
+  #macros .mbtn2.recording { background:rgba(163,42,42,0.85); color:#fff; }
+  /* 方向方式选择弹窗 */
+  #dirchooser { position:absolute; inset:0; z-index:60; display:none; align-items:center; justify-content:center;
+                background:rgba(0,0,0,0.72); }
+  #dirchooser.open { display:flex; }
+  #dpanel { width:76vmin; max-width:94vw; background:#15181e; border:1px solid #3a4150; border-radius:3vmin;
+            padding:4vmin; color:#dfe4ee; font-family:system-ui,-apple-system,sans-serif; }
+  #dpanel h1 { font-size:4.2vmin; margin-bottom:2vmin; }
+  #dpanel button.dbtn2 { display:block; width:100%; margin:1.8vmin 0; padding:2.6vmin 0; font-size:3.6vmin;
+          background:#232936; color:#dfe4ee; border:1px solid #3a4150; border-radius:1.6vmin; }
+  #dpanel button.dbtn2:active { background:#39435a; }
+  #dpanel label { font-size:2.6vmin; color:#8b93a5; display:block; margin-top:2vmin; }
   #b-a { right:2vmin;  bottom:22vmin; width:20vmin; height:20vmin; font-size:8vmin; }
   #b-b { right:22vmin; bottom:2vmin;  width:20vmin; height:20vmin; font-size:8vmin; }
   #b-ta { right:2vmin;  bottom:2vmin;  width:20vmin; height:20vmin; font-size:6vmin; }
@@ -101,7 +134,7 @@
 <div id="library">
   <div id="libHead">
     <div>
-      <h1>FC 游戏大全 <span style="font-size:12px;color:#7f8ea3;font-weight:normal">v32</span></h1>
+      <h1>FC 游戏大全 <span style="font-size:12px;color:#7f8ea3;font-weight:normal">v33</span></h1>
       <div class="libsub" id="libSub"></div>
     </div>
     <div class="hbtns">
@@ -120,6 +153,16 @@
 
   <div id="pad">
     <div id="stick"><div id="stick-knob"></div></div>
+    <div id="dpad" style="display:none">
+      <div class="dbtn" id="d-up"       data-dir="1">▲</div>
+      <div class="dbtn" id="d-upright"  data-dir="9">↗</div>
+      <div class="dbtn" id="d-right"    data-dir="8">▶</div>
+      <div class="dbtn" id="d-downright" data-dir="10">↘</div>
+      <div class="dbtn" id="d-down"     data-dir="2">▼</div>
+      <div class="dbtn" id="d-downleft" data-dir="6">↙</div>
+      <div class="dbtn" id="d-left"     data-dir="4">◀</div>
+      <div class="dbtn" id="d-upleft"   data-dir="5">↖</div>
+    </div>
     <div class="btn round" id="b-b" data-btn="1">B</div>
     <div class="btn round" id="b-a" data-btn="0">A</div>
     <div class="btn round" id="b-ta" data-btn="0" data-turbo="1">连A</div>
@@ -127,6 +170,11 @@
     <div id="mid">
       <div class="btn pill" id="b-select" data-btn="2">SELECT</div>
       <div class="btn pill" id="b-start"  data-btn="3">START</div>
+    </div>
+    <div id="macros">
+      <div class="mbtn2 empty" id="mac0">宏1</div>
+      <div class="mbtn2 empty" id="mac1">宏2</div>
+      <div class="mbtn2 empty" id="mac2">宏3</div>
     </div>
     <div class="btn round" id="b-menu">≡</div>
   </div>
@@ -140,12 +188,23 @@
       <button class="mbtn" id="m-load">快速读档</button>
       <button class="mbtn" id="m-reset">重新开始（回到标题）</button>
       <button class="mbtn" id="m-orient">切换横屏/竖屏</button>
+      <button class="mbtn" id="m-dirmode">方向控制方式…</button>
+      <button class="mbtn" id="m-macroclear">清空连招宏</button>
       <button class="mbtn" id="m-lib">返回游戏库</button>
       <button class="mbtn" id="m-exit">退出应用</button>
       <div class="note">
         每个游戏的存档相互独立；返回游戏库后进度自动保存。
         桌面调试键位：方向键 = 十字键，X = A，Z = B，Enter = START，Shift = SELECT，Esc = 菜单。
       </div>
+    </div>
+  </div>
+
+  <div id="dirchooser">
+    <div id="dpanel">
+      <h1>方向控制方式</h1>
+      <button class="dbtn2" id="dc-stick">🕹 摇杆（拖动）</button>
+      <button class="dbtn2" id="dc-dpad">🎮 方向键（8 向，含斜向）</button>
+      <label><input type="checkbox" id="dc-remember"> 记住选择，进入游戏不再询问</label>
     </div>
   </div>
 </div>
@@ -638,6 +697,7 @@
   function showLibrary() {
     view = 'library';
     if (window.stickRelease) window.stickRelease();
+    stopPlay();
     document.getElementById('player').classList.add('hidden');
     document.getElementById('library').classList.remove('hidden');
     if (running) running = false;
@@ -689,6 +749,7 @@
       getRomBytes(rec).then(function (bytes) {
         loadRom(bytes, rec.name, {});
         showPlayer();
+        maybeAskDir();
       }).catch(function (e) { toast('加载失败：' + (e && e.message ? e.message : e)); });
     });
   }
@@ -852,13 +913,24 @@
   var loadedHash = '';
 
   function makeNES() {
-    return new jsnes.NES({
+    var n = new jsnes.NES({
       onFrame: onFrame,
       onAudioSample: pushSample,
       onStatusUpdate: function () {},
       sampleRate: actx ? actx.sampleRate : 48000,
       emulateSound: true
     });
+    // 录制连招宏：包一层 buttonDown/Up，记录时间与按键
+    var od = n.buttonDown, ou = n.buttonUp;
+    n.buttonDown = function (c, b) {
+      if (recSlot >= 0 && recEvents.length < 400) recEvents.push({ t: Date.now() - recStart, b: b, d: 1 });
+      return od(c, b);
+    };
+    n.buttonUp = function (c, b) {
+      if (recSlot >= 0 && recEvents.length < 400) recEvents.push({ t: Date.now() - recStart, b: b, d: 0 });
+      return ou(c, b);
+    };
+    return n;
   }
 
   function bytesToString(bytes) {
@@ -1023,7 +1095,182 @@
   });
   window.addEventListener('pointerup', stickEnd);
   window.addEventListener('pointercancel', stickEnd);
-  window.stickRelease = function () { stickPid = null; stickEl.classList.remove('active'); knobEl.style.transform = ''; stickApply(0); };
+  window.stickRelease = function () { stickPid = null; stickEl.classList.remove('active'); knobEl.style.transform = ''; dpadPointers.clear(); stickApply(0); };
+
+  // ================= 八向方向键（与摇杆二选一）=================
+  var dpadEl = document.getElementById('dpad');
+  var dpadPointers = new Map();
+  function dpadMaskAt(e) {
+    var el = document.elementFromPoint(e.clientX, e.clientY);
+    el = el && el.closest ? el.closest('[data-dir]') : null;
+    return el ? +el.dataset.dir : 0;
+  }
+  function dpadApply() {
+    var m = 0;
+    dpadPointers.forEach(function (v) { m |= v; });
+    stickApply(m);
+    var btns = dpadEl.querySelectorAll('.dbtn');
+    for (var i = 0; i < btns.length; i++) {
+      var d = +btns[i].dataset.dir;
+      btns[i].classList.toggle('pressed', (m & d) === d && m !== 0);
+    }
+  }
+  dpadEl.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    ensureAudio();
+    dpadPointers.set(e.pointerId, dpadMaskAt(e));
+    try { dpadEl.setPointerCapture(e.pointerId); } catch (err) {}
+    dpadApply();
+  });
+  dpadEl.addEventListener('pointermove', function (e) {
+    if (!dpadPointers.has(e.pointerId)) return;
+    e.preventDefault();
+    dpadPointers.set(e.pointerId, dpadMaskAt(e));
+    dpadApply();
+  });
+  function dpadUp(e) {
+    if (!dpadPointers.has(e.pointerId)) return;
+    dpadPointers.delete(e.pointerId);
+    dpadApply();
+  }
+  dpadEl.addEventListener('pointerup', dpadUp);
+  dpadEl.addEventListener('pointercancel', dpadUp);
+
+  // ================= 方向控制方式选择 =================
+  var dirMode = 'stick';
+  var dirChooserCb = null;
+  var dirChooserWasRunning = false;
+  function applyDirMode() {
+    stickEl.style.display = dirMode === 'stick' ? '' : 'none';
+    dpadEl.style.display = dirMode === 'dpad' ? '' : 'none';
+    if (window.stickRelease) window.stickRelease();
+  }
+  function showDirChooser(cb) {
+    dirChooserCb = cb || null;
+    dirChooserWasRunning = running;
+    if (running) running = false;
+    document.getElementById('dirchooser').classList.add('open');
+    kvGet('dirModeRemember').then(function (r) {
+      var c = document.getElementById('dc-remember');
+      if (c) c.checked = !!r;
+    }).catch(function () {});
+  }
+  function hideDirChooser() {
+    document.getElementById('dirchooser').classList.remove('open');
+    var cb = dirChooserCb;
+    dirChooserCb = null;
+    if (dirChooserWasRunning && nes && view === 'player' && !menu.classList.contains('open')) running = true;
+    if (cb) cb();
+  }
+  function pickDirMode(mode) {
+    var remember = document.getElementById('dc-remember').checked;
+    dirMode = mode;
+    applyDirMode();
+    if (remember) { kvPut('dirMode', mode); kvPut('dirModeRemember', true); }
+    else { kvDel('dirModeRemember').catch(function () {}); }
+    hideDirChooser();
+  }
+  function maybeAskDir() {
+    kvGet('dirModeRemember').then(function (r) {
+      if (r) {
+        kvGet('dirMode').then(function (m) {
+          dirMode = (m === 'dpad') ? 'dpad' : 'stick';
+          applyDirMode();
+        }).catch(function () {});
+      } else {
+        showDirChooser(null);
+      }
+    }).catch(function () { showDirChooser(null); });
+  }
+
+  // ================= 连招宏（录制 / 播放）=================
+  var macros = [null, null, null];
+  var recSlot = -1, recStart = 0, recEvents = [];
+  var playing = false, playTimers = [], macroDown = {};
+
+  function refreshMacroBtns() {
+    for (var i = 0; i < 3; i++) {
+      var el = document.getElementById('mac' + i);
+      if (el) el.classList.toggle('empty', !(macros[i] && macros[i].events && macros[i].events.length));
+    }
+    var rec = document.getElementById('m-macrorec');
+    if (rec) rec.textContent = recSlot >= 0 ? ('■ 停止录制（宏' + (recSlot + 1) + '）') : '录制连招宏';
+  }
+  function loadMacros() {
+    for (var i = 0; i < 3; i++) {
+      (function (i) {
+        kvGet('macro' + i).then(function (m) { macros[i] = m || null; refreshMacroBtns(); }).catch(function () {});
+      })(i);
+    }
+  }
+  function startRec(i) {
+    recSlot = i; recStart = Date.now(); recEvents = [];
+    var el = document.getElementById('mac' + i);
+    if (el) el.classList.add('recording');
+    toast('开始录制宏' + (i + 1) + '：在游戏里操作，再按 宏' + (i + 1) + ' 结束', true);
+    refreshMacroBtns();
+  }
+  function stopRec() {
+    if (recSlot < 0) return;
+    var i = recSlot; recSlot = -1;
+    var el = document.getElementById('mac' + i);
+    if (el) el.classList.remove('recording');
+    if (recEvents.length < 2) { recEvents = []; toast('宏' + (i + 1) + ' 没录到操作'); refreshMacroBtns(); return; }
+    var m = { events: recEvents.slice(0, 400), len: Math.min(recEvents[recEvents.length - 1].t + 80, 15000) };
+    recEvents = [];
+    macros[i] = m;
+    kvPut('macro' + i, m).then(function () { toast('宏' + (i + 1) + ' 已保存（' + (m.len / 1000).toFixed(1) + ' 秒）'); refreshMacroBtns(); }).catch(function () {});
+  }
+  function stopPlay() {
+    playTimers.forEach(clearTimeout); playTimers = [];
+    for (var b in macroDown) { if (macroDown[b] && nes) nes.buttonUp(1, +b); }
+    macroDown = {}; playing = false;
+  }
+  function playMacro(i) {
+    if (playing) { stopPlay(); return; }
+    var m = macros[i];
+    if (!m || !m.events || !m.events.length) { toast('宏' + (i + 1) + ' 未录制（长按宏按钮录制）'); return; }
+    if (recSlot >= 0) { toast('正在录制，先按宏按钮停止'); return; }
+    playing = true;
+    toast('播放宏' + (i + 1));
+    m.events.forEach(function (ev) {
+      playTimers.push(setTimeout(function () {
+        if (!nes) return;
+        if (ev.d) { macroDown[ev.b] = 1; nes.buttonDown(1, ev.b); }
+        else { macroDown[ev.b] = 0; nes.buttonUp(1, ev.b); }
+      }, ev.t));
+    });
+    playTimers.push(setTimeout(function () { stopPlay(); }, m.len + 60));
+  }
+
+  // 宏按钮：点按=播放，长按 0.6 秒=录制/停止
+  var macBtns = [document.getElementById('mac0'), document.getElementById('mac1'), document.getElementById('mac2')];
+  var macPressT = null, macPressSlot = -1;
+  macBtns.forEach(function (el, i) {
+    el.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      ensureAudio();
+      if (recSlot === i) { stopRec(); return; }
+      if (recSlot >= 0) { stopRec(); }
+      macPressSlot = i;
+      macPressT = setTimeout(function () { macPressT = null; startRec(i); }, 600);
+    });
+    el.addEventListener('pointerup', function (e) {
+      e.stopPropagation();
+      if (macPressSlot !== i) return;
+      macPressSlot = -1;
+      if (macPressT) { clearTimeout(macPressT); macPressT = null; playMacro(i); }
+    });
+    el.addEventListener('pointercancel', function () {
+      if (macPressT) { clearTimeout(macPressT); macPressT = null; }
+      macPressSlot = -1;
+    });
+  });
+
+  // 方向方式选择弹窗按钮
+  document.getElementById('dc-stick').onclick = function () { pickDirMode('stick'); };
+  document.getElementById('dc-dpad').onclick = function () { pickDirMode('dpad'); };
 
   var KEYMAP = {
     ArrowUp: 4, ArrowDown: 5, ArrowLeft: 6, ArrowRight: 7,
@@ -1106,6 +1353,7 @@
   }
   function menuShow() {
     if (window.stickRelease) window.stickRelease();
+    stopPlay();
     menu.classList.add('open');
     running = false;
   }
@@ -1145,6 +1393,13 @@
     playerLandscape = !playerLandscape;
     applyPlayerOrientation();
     toast(playerLandscape ? '已切换横屏' : '已切换竖屏');
+  };
+  document.getElementById('m-dirmode').onclick = function () { showDirChooser(null); };
+  document.getElementById('m-macroclear').onclick = function () {
+    if (!confirm('清空全部 3 个连招宏？')) return;
+    for (var i = 0; i < 3; i++) { macros[i] = null; kvDel('macro' + i).catch(function () {}); }
+    refreshMacroBtns();
+    toast('连招宏已清空');
   };
   document.getElementById('m-lib').onclick = function () {
     autoSave();
@@ -1242,6 +1497,8 @@
 
   // ================= 启动 =================
   renderLibrary();
+  applyDirMode();
+  loadMacros();
   // 上次会话的导入日志：页面若被重载/进程被杀，死前日志在这里可见
   kvGet('biDiagLast').then(function (last) {
     if (last) biDiagAdd('──上次会话日志──\n' + String(last).split('\n').slice(-8).join('\n'));
