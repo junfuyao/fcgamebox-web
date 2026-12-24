@@ -4012,6 +4012,176 @@ Mappers[23].prototype.fromJSON = function (s) {
 };
 
 /*
+ * Mapper 25 (Konami VRC4e/f) — 激龟忍者传2 (256 KiB PRG / 256 KiB CHR).
+ *
+ * Same VRC24 register set as mapper 23, different address-line masks:
+ * FCEUX Mapper25_Init: reg1mask = 0x0a, reg2mask = 0x05, is22 = 0.
+ */
+Mappers[25] = function (nes) {
+  this.nes = nes;
+  this.prgreg = [0, 0];
+  this.chrreg = [0, 0, 0, 0, 0, 0, 0, 0];
+  this.chrhi = [0, 0, 0, 0, 0, 0, 0, 0];
+  this.mirr = 0;
+  this.regcmd = 0;
+  this.irqLatch = 0;
+  this.irqCount = 0;
+  this.irqEnable = 0;
+  this.irqMode = 0;
+  this.irqcmd = 0;
+  this.acount = 0;
+};
+
+Mappers[25].prototype = new Mappers[0]();
+
+Mappers[25].prototype.loadROM = function (rom) {
+  Mappers[0].prototype.loadROM.apply(this, arguments);
+  this.sync25();
+};
+
+Mappers[25].prototype.sync25 = function () {
+  if (this.regcmd & 2) {
+    this.load8kRomBank(this.prgreg[0], 0xc000);
+    this.load8kRomBank(0x1e, 0x8000);
+  } else {
+    this.load8kRomBank(this.prgreg[0], 0x8000);
+    this.load8kRomBank(0x1e, 0xc000);
+  }
+  this.load8kRomBank(this.prgreg[1], 0xa000);
+  this.load8kRomBank(0x1f, 0xe000);
+  for (var i = 0; i < 8; i++) {
+    this.load1kVromBank(this.chrhi[i] | this.chrreg[i], i << 10);
+  }
+  var m = this.mirr & 3;
+  this.nes.ppu.setMirroring(
+    m === 0
+      ? this.nes.rom.VERTICAL_MIRRORING
+      : m === 1
+        ? this.nes.rom.HORIZONTAL_MIRRORING
+        : m === 2
+          ? this.nes.rom.SINGLESCREEN_MIRRORING
+          : this.nes.rom.SINGLESCREEN_MIRRORING2
+  );
+};
+
+Mappers[25].prototype.write = function (address, value) {
+  if (address < 0x8000) {
+    Mappers[0].prototype.write.apply(this, arguments);
+    return;
+  }
+  // VRC4 address-line scrambling (FCEUX reg1mask=0x0a, reg2mask=0x05)
+  var a =
+    (address & 0xf000) | (address & 0x05 ? 2 : 0) | (address & 0x0a ? 1 : 0);
+  if (a >= 0xb000 && a <= 0xe003) {
+    var i = ((a >> 1) & 1) | ((a - 0xb000) >> 11);
+    var nibble = (a & 1) << 2;
+    this.chrreg[i] =
+      (this.chrreg[i] & (0xf0 >> nibble)) | ((value & 0x0f) << nibble);
+    if (nibble) this.chrhi[i] = (value & 0x10) << 4;
+    this.sync25();
+    return;
+  }
+  switch (a & 0xf003) {
+    case 0x8000:
+    case 0x8001:
+    case 0x8002:
+    case 0x8003:
+      this.prgreg[0] = value & 0x1f;
+      this.sync25();
+      break;
+    case 0xa000:
+    case 0xa001:
+    case 0xa002:
+    case 0xa003:
+      this.prgreg[1] = value & 0x1f;
+      this.sync25();
+      break;
+    case 0x9000:
+    case 0x9001:
+      if (value !== 0xff) this.mirr = value;
+      this.sync25();
+      break;
+    case 0x9002:
+    case 0x9003:
+      this.regcmd = value;
+      this.sync25();
+      break;
+    case 0xf000:
+      this.irqLatch = (this.irqLatch & 0xf0) | (value & 0x0f);
+      break;
+    case 0xf001:
+      this.irqLatch = (this.irqLatch & 0x0f) | ((value & 0x0f) << 4);
+      break;
+    case 0xf002:
+      this.acount = 0;
+      this.irqCount = this.irqLatch;
+      this.irqMode = value & 4;
+      this.irqEnable = value & 2;
+      this.irqcmd = value & 1;
+      break;
+    case 0xf003:
+      this.irqEnable = this.irqcmd;
+      break;
+  }
+};
+
+Mappers[25].prototype.clockIrqCounter = function () {
+  if (!this.irqEnable) return;
+  if (this.irqMode) {
+    this.acount += 114;
+    while (this.acount > 0) {
+      this.acount--;
+      this.irqCount++;
+      if (this.irqCount & 0x100) {
+        this.nes.cpu.requestIrq(this.nes.cpu.IRQ_NORMAL);
+        this.irqCount = this.irqLatch;
+      }
+    }
+  } else {
+    this.acount += 114 * 3;
+    while (this.acount >= 341) {
+      this.acount -= 341;
+      this.irqCount++;
+      if (this.irqCount & 0x100) {
+        this.nes.cpu.requestIrq(this.nes.cpu.IRQ_NORMAL);
+        this.irqCount = this.irqLatch;
+      }
+    }
+  }
+};
+
+Mappers[25].prototype.toJSON = function () {
+  var s = Mappers[0].prototype.toJSON.apply(this, arguments);
+  s.prgreg = this.prgreg;
+  s.chrreg = this.chrreg;
+  s.chrhi = this.chrhi;
+  s.mirr = this.mirr;
+  s.regcmd = this.regcmd;
+  s.irqLatch = this.irqLatch;
+  s.irqCount = this.irqCount;
+  s.irqEnable = this.irqEnable;
+  s.irqMode = this.irqMode;
+  s.irqcmd = this.irqcmd;
+  s.acount = this.acount;
+  return s;
+};
+
+Mappers[25].prototype.fromJSON = function (s) {
+  Mappers[0].prototype.fromJSON.apply(this, arguments);
+  if (s.prgreg) this.prgreg = s.prgreg;
+  if (s.chrreg) this.chrreg = s.chrreg;
+  if (s.chrhi) this.chrhi = s.chrhi;
+  if (typeof s.mirr === "number") this.mirr = s.mirr;
+  if (typeof s.regcmd === "number") this.regcmd = s.regcmd;
+  if (typeof s.irqLatch === "number") this.irqLatch = s.irqLatch;
+  if (typeof s.irqCount === "number") this.irqCount = s.irqCount;
+  if (typeof s.irqEnable === "number") this.irqEnable = s.irqEnable;
+  if (typeof s.irqMode === "number") this.irqMode = s.irqMode;
+  if (typeof s.irqcmd === "number") this.irqcmd = s.irqcmd;
+  if (typeof s.acount === "number") this.acount = s.acount;
+};
+
+/*
  * Mapper 16 (Bandai FCG-1 / FCG-2) — Dragon Ball Z: Gekishin Freeza,
  * DBZ Kyoushuu! Saiya Jin, Dragon Ball 3, SD Gundam Gachapon Senshi 3,
  * Magical Taruruuto-kun etc.
