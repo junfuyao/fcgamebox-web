@@ -98,7 +98,7 @@
 <div id="library">
   <div id="libHead">
     <div>
-      <h1>FC 游戏大全 <span style="font-size:12px;color:#7f8ea3;font-weight:normal">v30</span></h1>
+      <h1>FC 游戏大全 <span style="font-size:12px;color:#7f8ea3;font-weight:normal">v31</span></h1>
       <div class="libsub" id="libSub"></div>
     </div>
     <div class="hbtns">
@@ -274,7 +274,7 @@
 
   // ============ 内置游戏导入：Java 逐条握手推送 base64 + 页面聚合入库 ============
   // 带完整屏幕诊断：所有事件记录进 biDiag，状态栏点开可看，方便远程排查。
-  var biBuf = {}, biOk = 0, BI_TOTAL = 34;
+  var biBuf = {}, biOk = 0, BI_TOTAL = 37;
   var biPending = 0, biDoneCalled = false, biFailures = [], biBegins = 0;
   var BI_NAMES = ['重装机兵', '加纳战机',
     '超级马里奥3', '超级马里奥3超级版', '超级马里奥兄弟3', '超级玛丽3', '超级玛丽3无敌狐狸尾巴',
@@ -283,7 +283,8 @@
     '冒险岛2', '冒险岛2（另版）', '冒险岛2全部无限', '冒险岛2无限人', '冒险岛2中文版', '冒险岛3', '冒险岛3中文版',
     '合金装备2',
     '超级玛丽', '超级玛丽1', '超级玛丽2', '超级玛丽2升级', '超级玛丽2无敌版', '超级玛丽2无限血版', '超级玛丽2隐身版',
-    '拳皇97', '激龟忍者传2'];
+    '拳皇97', '激龟忍者传2',
+    '三国志曹操传', '三国志超级版', '雪人兄弟'];
   // v14 起不再内置：启动时把旧版本导入过的这几条内置记录（含存档）从库里删掉
   var BI_REMOVED = ['最终幻想7', '格兰蒂亚（反恐精英）', '宠物进化史'];
 

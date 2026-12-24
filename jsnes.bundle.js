@@ -4012,6 +4012,145 @@ Mappers[23].prototype.fromJSON = function (s) {
 };
 
 /*
+ * Mapper 19 (Namco 163) — 三国志超级版 — 256 KiB PRG / 256 KiB CHR.
+ * Reference: FCEUX src/boards/n106.cpp (Mapper19_Init / Mapper19_write).
+ *
+ *   $8000-$B800  CHR 1 KiB banks (8 regs, write at (A-0x8000)>>11)
+ *   $C000-$D800  nametable-as-CHR page (not emulated)
+ *   $E000        PRG bank at $8000 (6 bits)
+ *   $E800        PRG bank at $A000 (6 bits)
+ *   $F000        PRG bank at $C000 (6 bits)
+ *   $E000-$FFFF fixed last 8 KiB bank at $E000 = 0x3F
+ *   $5000/$5800  IRQ counter low / high+enable (bit7), counts CPU cycles
+ *                (>= 0x7FFF fires, one-shot)
+ *   $F800        sound address register ($4800-$4FFF = N163 audio, not emulated)
+ */
+Mappers[19] = function (nes) {
+  this.nes = nes;
+  this.prg = [0, 0, 0];
+  this.chr = [0, 0, 0, 0, 0, 0, 0, 0];
+  this.iram = new Array(128);
+  for (var i = 0; i < 128; i++) this.iram[i] = 0;
+  this.dopol = 0;
+  this.irqCount = 0;
+  this.irqEnable = false;
+};
+
+Mappers[19].prototype = new Mappers[0]();
+
+Mappers[19].prototype.loadROM = function () {
+  Mappers[0].prototype.loadROM.apply(this, arguments);
+  this.sync19();
+};
+
+Mappers[19].prototype.sync19 = function () {
+  this.load8kRomBank(this.prg[0], 0x8000);
+  this.load8kRomBank(this.prg[1], 0xa000);
+  this.load8kRomBank(this.prg[2], 0xc000);
+  this.load8kRomBank(0x3f, 0xe000);
+};
+
+Mappers[19].prototype.write = function (address, value) {
+  if (address >= 0x8000) {
+    var a = address & 0xf800;
+    if (a >= 0x8000 && a <= 0xb800) {
+      var x = (a - 0x8000) >> 11;
+      this.chr[x] = value;
+      this.load1kVromBank(value, x << 10);
+      return;
+    }
+    switch (a) {
+      case 0xe000:
+        this.prg[0] = value & 0x3f;
+        this.sync19();
+        return;
+      case 0xe800:
+        this.prg[1] = value & 0x3f;
+        this.sync19();
+        return;
+      case 0xf000:
+        this.prg[2] = value & 0x3f;
+        this.sync19();
+        return;
+      case 0xf800:
+        this.dopol = value;
+        return;
+    }
+    return;
+  }
+  if (address < 0x4800) {
+    // RAM / stack / PPU registers — must go to the base mapper
+    Mappers[0].prototype.write.apply(this, arguments);
+    return;
+  }
+  if (address >= 0x6000) {
+    Mappers[0].prototype.write.apply(this, arguments);
+    return;
+  }
+  var aa = address & 0xf800;
+  if (aa === 0x4800) {
+    // N163 sound register file — stored, audio not emulated
+    this.iram[this.dopol & 0x7f] = value;
+    if (this.dopol & 0x80) {
+      this.dopol = (this.dopol & 0x80) | ((this.dopol + 1) & 0x7f);
+    }
+    return;
+  }
+  if (aa === 0x5000) {
+    this.irqCount = (this.irqCount & 0xff00) | value;
+    return;
+  }
+  if (aa === 0x5800) {
+    this.irqCount = (this.irqCount & 0x00ff) | ((value & 0x7f) << 8);
+    this.irqEnable = (value & 0x80) !== 0;
+    return;
+  }
+};
+
+Mappers[19].prototype.load = function (address) {
+  var a = address & 0xffff;
+  if (a >= 0x4800 && a < 0x6000) {
+    if (a < 0x5000) return this.iram[this.dopol & 0x7f];
+    if (a < 0x5800) return this.irqCount & 0xff;
+    return (this.irqCount >> 8) & 0xff;
+  }
+  return Mappers[0].prototype.load.apply(this, arguments);
+};
+
+// IRQ counted in CPU cycles; jsnes clocks once per scanline (~114 cycles).
+Mappers[19].prototype.clockIrqCounter = function () {
+  if (this.irqEnable) {
+    this.irqCount += 114;
+    if (this.irqCount >= 0x7fff) {
+      this.nes.cpu.requestIrq(this.nes.cpu.IRQ_NORMAL);
+      this.irqEnable = false;
+      this.irqCount = 0x7fff;
+    }
+  }
+};
+
+Mappers[19].prototype.toJSON = function () {
+  var s = Mappers[0].prototype.toJSON.apply(this, arguments);
+  s.prg19 = this.prg;
+  s.chr19 = this.chr;
+  s.irqCount19 = this.irqCount;
+  s.irqEnable19 = this.irqEnable;
+  s.dopol19 = this.dopol;
+  s.iram19 = this.iram;
+  return s;
+};
+
+Mappers[19].prototype.fromJSON = function (s) {
+  Mappers[0].prototype.fromJSON.apply(this, arguments);
+  if (s.prg19) this.prg = s.prg19;
+  if (s.chr19) this.chr = s.chr19;
+  if (typeof s.irqCount19 === "number") this.irqCount = s.irqCount19;
+  if (typeof s.irqEnable19 === "boolean") this.irqEnable = s.irqEnable19;
+  if (typeof s.dopol19 === "number") this.dopol = s.dopol19;
+  if (s.iram19) this.iram = s.iram19;
+};
+
+/*
  * Mapper 25 (Konami VRC4e/f) — 激龟忍者传2 (256 KiB PRG / 256 KiB CHR).
  *
  * Same VRC24 register set as mapper 23, different address-line masks:
