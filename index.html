@@ -134,7 +134,7 @@
 <div id="library">
   <div id="libHead">
     <div>
-      <h1>FC 游戏大全 <span style="font-size:12px;color:#7f8ea3;font-weight:normal">v33</span></h1>
+      <h1>FC 游戏大全 <span style="font-size:12px;color:#7f8ea3;font-weight:normal">v34</span></h1>
       <div class="libsub" id="libSub"></div>
     </div>
     <div class="hbtns">
@@ -1117,6 +1117,7 @@
   }
   dpadEl.addEventListener('pointerdown', function (e) {
     e.preventDefault();
+    e.stopPropagation();
     ensureAudio();
     dpadPointers.set(e.pointerId, dpadMaskAt(e));
     try { dpadEl.setPointerCapture(e.pointerId); } catch (err) {}
@@ -1128,13 +1129,19 @@
     dpadPointers.set(e.pointerId, dpadMaskAt(e));
     dpadApply();
   });
+  // up/cancel 挂在 window：手指滑出圆盘、或捕获被上层改动时也能收到松手
+  window.addEventListener('pointermove', function (e) {
+    if (!dpadPointers.has(e.pointerId)) return;
+    dpadPointers.set(e.pointerId, dpadMaskAt(e));
+    dpadApply();
+  }, { passive: false });
   function dpadUp(e) {
     if (!dpadPointers.has(e.pointerId)) return;
     dpadPointers.delete(e.pointerId);
     dpadApply();
   }
-  dpadEl.addEventListener('pointerup', dpadUp);
-  dpadEl.addEventListener('pointercancel', dpadUp);
+  window.addEventListener('pointerup', dpadUp);
+  window.addEventListener('pointercancel', dpadUp);
 
   // ================= 方向控制方式选择 =================
   var dirMode = 'stick';
