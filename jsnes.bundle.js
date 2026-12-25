@@ -2589,6 +2589,15 @@ Mappers[0].prototype = {
     }
   },
 
+  // Does a $2007 write to this pattern-table address reach CHR RAM?
+  // Default: only carts with no CHR ROM at all (tiles live in RAM).
+  // CHR-ROM-mapped writes must be IGNORED — letting them through mutates
+  // the shared vromTile Tile objects and permanently garbles every other
+  // screen that maps those banks.
+  chrRamWrite: function (address) {
+    return this.nes.rom.vromCount === 0;
+  },
+
   load2kVromBank: function (bank2k, address) {
     if (this.nes.rom.vromCount === 0) {
       return;
@@ -3770,6 +3779,12 @@ Mappers[74].prototype.syncSlotOut = function (slot) {
       this.ramSlot[p] = -1;
     }
   }
+};
+
+// $2007 writes reach CHR RAM only where banks 8/9 are currently mapped.
+Mappers[74].prototype.chrRamWrite = function (address) {
+  var slot = (address >> 10) & 7;
+  return this.ramSlot[0] === slot || this.ramSlot[1] === slot;
 };
 
 Mappers[74].prototype.toJSON = function () {
@@ -7728,6 +7743,13 @@ PPU.prototype = {
   // update internally buffered data
   // appropriately.
   writeMem: function (address, value) {
+    // CHR ROM regions ignore $2007 writes on hardware; without this guard
+    // the write would mutate the shared vromTile Tile objects and
+    // permanently corrupt every other screen that maps those banks
+    // (SD Gundam Gachapon Senshi 4 / Metal Max mapper-74 hack, etc.).
+    if (address < 0x2000 && this.nes.mmap.chrRamWrite && !this.nes.mmap.chrRamWrite(address)) {
+      return;
+    }
     this.vramMem[address] = value;
 
     // Update internally buffered data:
