@@ -3682,44 +3682,67 @@ Mappers[180].prototype.loadROM = function () {
  */
 Mappers[74] = function (nes) {
   this.nes = nes;
-  // Two 1 KiB CHR RAM pages: page 0 backs CHR bank 0x08, page 1
-  // backs CHR bank 0x10.
+  // 2 KiB CHR RAM backing store: page 0 = bank 0x08, page 1 = bank 0x09.
   this.chrRam = new Array(2048);
-  // Which CHR bank currently lives in each 1 KiB PPU slot (0-7);
-  // -1 means plain CHR ROM.
-  this.slotBank = new Array(8);
+  // ramSlot[p] = the 1 KiB PPU slot (0-7) RAM page p is currently mapped
+  // into, or -1. The LIVE bytes live in ppu.vramMem at that slot; chrRam
+  // is synced on every re-map so the content follows the bank around.
+  this.ramSlot = [-1, -1];
   for (var i = 0; i < 2048; i++) {
     this.chrRam[i] = 0;
-  }
-  for (var s = 0; s < 8; s++) {
-    this.slotBank[s] = -1;
   }
 };
 
 Mappers[74].prototype = new Mappers[4]();
 
 Mappers[74].prototype.load1kVromBank = function (bank1k, address) {
-  var bank = bank1k & 0x3f;
+  // SD Gundam Gachapon Senshi 4 (第四次机器人大战) uses only 7 CHR bank
+  // bits — the dump declares 256 KiB of CHR but the cart/hack addresses
+  // 128 KiB, so raw values like 226 must wrap to 98. Verified empirically:
+  // 7-bit rendering produces a coherent SRW4 battle map, 8-bit garbles it.
+  // RAM banks 8/9 are unaffected by the mask.
+  var bank = bank1k & 0x7f;
   var slot = (address >> 10) & 7;
-  if (bank === 0x08 || bank === 0x10) {
-    this.loadChrRamBank(bank, address);
+  if (bank === 0x08 || bank === 0x09) {
+    // FCEUX M74CW: V==8 || V==9 map to the 2 KiB CHR RAM window
+    // (comment names both 第四次机器人大战 and 机甲战士).
+    this.mapRamBank(bank, slot, address);
   } else {
-    // Preserve CHR RAM contents before the slot leaves the RAM page.
-    this.syncSlotToRam(slot);
-    Mappers[4].prototype.load1kVromBank.apply(this, arguments);
-    this.slotBank[slot] = bank;
+    // If a RAM page lives in this slot, back its live bytes up first.
+    this.syncSlotOut(slot);
+    // IMPORTANT: pass the MASKED bank down — apply(arguments) would undo
+    // the mask and load raw 226/227 instead of 98/99.
+    Mappers[4].prototype.load1kVromBank.call(this, bank, address);
   }
 };
 
-Mappers[74].prototype.loadChrRamBank = function (bank, address) {
+// Map CHR RAM page (bank 8 → page 0, bank 9 → page 1) into a slot.
+Mappers[74].prototype.mapRamBank = function (bank, slot, address) {
+  var p = bank === 0x08 ? 0 : 1;
   this.nes.ppu.triggerRendering();
-  var slot = (address >> 10) & 7;
-  var page = bank === 0x08 ? 0 : 1;
-  // Copy the live contents of the outgoing RAM page back to chrRam.
-  this.syncSlotToRam(slot);
-  var base = page * 1024;
-  for (var i = 0; i < 1024; i++) {
-    this.nes.ppu.vramMem[address + i] = this.chrRam[base + i];
+  // If this RAM page is currently mapped in a DIFFERENT slot, snapshot it.
+  if (this.ramSlot[p] !== -1 && this.ramSlot[p] !== slot) {
+    var src = this.ramSlot[p] << 10;
+    var dst = p << 10;
+    for (var i = 0; i < 1024; i++) {
+      this.chrRam[dst + i] = this.nes.ppu.vramMem[src + i];
+    }
+    this.ramSlot[p] = -1;
+  }
+  // If the destination slot holds the OTHER RAM page, back it up.
+  var q = 1 - p;
+  if (this.ramSlot[q] === slot) {
+    var s2 = slot << 10;
+    var d2 = q << 10;
+    for (var i2 = 0; i2 < 1024; i2++) {
+      this.chrRam[d2 + i2] = this.nes.ppu.vramMem[s2 + i2];
+    }
+    this.ramSlot[q] = -1;
+  }
+  // Serve the RAM page at the new location.
+  var base = p << 10;
+  for (var j = 0; j < 1024; j++) {
+    this.nes.ppu.vramMem[address + j] = this.chrRam[base + j];
   }
   // Rebuild the PPU tile cache for this 1 KiB window.
   var baseIndex = address >> 4;
@@ -3731,28 +3754,28 @@ Mappers[74].prototype.loadChrRamBank = function (bank, address) {
     }
     this.nes.ppu.ptTile[baseIndex + t] = tile;
   }
-  this.slotBank[slot] = bank;
+  this.ramSlot[p] = slot;
 };
 
-// If the given 1 KiB PPU slot currently shows a CHR RAM page, copy its
-// live bytes (including any font uploads the game has made) back into
-// the backing store so they survive re-mapping.
-Mappers[74].prototype.syncSlotToRam = function (slot) {
-  var bank = this.slotBank[slot];
-  if (bank !== 0x08 && bank !== 0x10) {
-    return;
-  }
-  var base = (bank === 0x08 ? 0 : 1) * 1024;
-  var src = slot * 1024;
-  for (var i = 0; i < 1024; i++) {
-    this.chrRam[base + i] = this.nes.ppu.vramMem[src + i];
+// If a CHR RAM page is mapped in this slot, copy its live bytes (including
+// any tile/font uploads the game has made via $2007) back into chrRam.
+Mappers[74].prototype.syncSlotOut = function (slot) {
+  for (var p = 0; p < 2; p++) {
+    if (this.ramSlot[p] === slot) {
+      var src = slot << 10;
+      var dst = p << 10;
+      for (var i = 0; i < 1024; i++) {
+        this.chrRam[dst + i] = this.nes.ppu.vramMem[src + i];
+      }
+      this.ramSlot[p] = -1;
+    }
   }
 };
 
 Mappers[74].prototype.toJSON = function () {
   var s = Mappers[4].prototype.toJSON.apply(this, arguments);
   s.chrRam = this.chrRam;
-  s.slotBank = this.slotBank;
+  s.ramSlot74 = this.ramSlot;
   return s;
 };
 
@@ -3761,8 +3784,8 @@ Mappers[74].prototype.fromJSON = function (s) {
   if (s.chrRam) {
     this.chrRam = s.chrRam;
   }
-  if (s.slotBank) {
-    this.slotBank = s.slotBank;
+  if (s.ramSlot74) {
+    this.ramSlot = s.ramSlot74;
   }
 };
 
